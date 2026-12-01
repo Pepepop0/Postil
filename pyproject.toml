@@ -1,0 +1,10 @@
+[project]
+name = "postil"
+version = "2.0.0"
+description = "Notas, tarefas e Jira numa lateral da tela (GTK4/libadwaita + plugin do Noctalia)"
+license = "MIT"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,121 @@
+# Notas e tarefas: painel lateral (Super+N), janela grande (Super+Shift+N),
+# cartão na área de trabalho, lembretes e arquivo de notas antigas.
+#
+# Os dados ficam na pasta de notas: cada nota é um .md comum; cores, fixadas,
+# tarefas e o arquivo ficam em arquivos ocultos ao lado (.notas.json,
+# .tarefas.json, .arquivo/). Ver store.luau.
+#
+# Mudanças nos [[panel]] só valem reiniciando o Noctalia (os painéis são
+# registrados na partida); os .luau recarregam sozinhos.
+
+id = "pedro/notas-rapidas"
+name = "Postil — notas e tarefas"
+version = "2.0.0"
+plugin_api = 33
+author = "pedro"
+license = "MIT"
+dependencies = []
+tags = ["productivity"]
+icon = "notes"
+description = "Notas coloridas, tarefas com prioridade e prazo, lembretes e arquivo de notas antigas."
+
+# As configurações do plugin são próprias (tela de Configurações, engrenagem),
+# salvas em pluginDataDir()/config.json — ver config.luau. Aqui só ficam as dos
+# widgets, que são por instância (cartão da mesa e ícone da barra).
+
+# ── Painel lateral (Super+N) ──────────────────────────────────
+# A busca no topo fica com o foco: digitar filtra, ↑↓ andam na lista, Enter abre
+# (ou cria). Home/End não são capturados para continuarem funcionando no campo.
+[[panel]]
+id = "panel"
+entry = "home.luau"
+width = 440
+height = "fill"
+placement = "floating"
+position = "center_right"
+keyboard_focus = "exclusive"
+capture_keys = ["Up", "Down", "Return", "KP_Enter", "Delete", "ctrl+Return", "ctrl+n", "ctrl+p", "ctrl+o", "ctrl+r", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4"]
+
+# Detalhe de uma nota ou tarefa (aberto a partir da lista). As setas ficam com o
+# texto, então os atalhos daqui usam Alt/Ctrl.
+[[panel]]
+id = "editor"
+entry = "detalhe.luau"
+width = 440
+height = "fill"
+placement = "floating"
+position = "center_right"
+keyboard_focus = "exclusive"
+capture_keys = ["alt+Left", "alt+Up", "alt+Down", "ctrl+n", "ctrl+p", "ctrl+s", "ctrl+e", "ctrl+r", "ctrl+Return", "F2", "ctrl+b", "ctrl+i", "ctrl+k"]
+
+# Janela grande, fora da lateral: navegação + lista + editor lado a lado.
+[[panel]]
+id = "workspace"
+entry = "workspace.luau"
+width = 1180
+height = 780
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"
+capture_keys = ["ctrl+n", "ctrl+s", "ctrl+e", "ctrl+p", "ctrl+r", "ctrl+Return", "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+b", "ctrl+i", "ctrl+k"]
+
+# Lembretes na hora das tarefas, resumo da manhã e limpeza do arquivo.
+[[service]]
+id = "lembretes"
+entry = "servico.luau"
+
+# Cartão na área de trabalho: notas recentes + tarefas de hoje.
+[[desktop_widget]]
+id = "mesa"
+entry = "mesa.luau"
+
+  [[desktop_widget.setting]]
+  key = "mostrar"
+  type = "select"
+  label_key = "settings.mesa_mostrar.label"
+  default = "ambos"
+  options = [
+    { value = "ambos", label_key = "settings.mesa_mostrar.ambos" },
+    { value = "notas", label_key = "settings.mesa_mostrar.notas" },
+    { value = "tarefas", label_key = "settings.mesa_mostrar.tarefas" },
+  ]
+
+  [[desktop_widget.setting]]
+  key = "quantidade"
+  type = "int"
+  label_key = "settings.mesa_quantidade.label"
+  default = 3
+  min = 1
+  max = 8
+
+  # Nome da instância em [desktop_widgets.widget.<id>]: o fundo de vidro usa
+  # para achar a posição (vazio = sem vidro, com o fundo do Noctalia)
+  [[desktop_widget.setting]]
+  key = "id"
+  type = "string"
+  label_key = "settings.mesa_id.label"
+  default = ""
+
+[[launcher_provider]]
+id = "launcher"
+entry = "launcher.luau"
+prefix = "nt"
+glyph = "notes"
+include_in_global_search = false
+
+[[launcher_provider]]
+id = "tarefas"
+entry = "launcher_tarefas.luau"
+prefix = "td"
+glyph = "checkbox"
+include_in_global_search = false
+
+[[widget]]
+id = "notes"
+entry = "notes.luau"
+
+  [[widget.setting]]
+  key = "glyph"
+  type = "glyph"
+  label_key = "settings.glyph.label"
+  default = "notes"

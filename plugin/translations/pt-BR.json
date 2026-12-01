@@ -1,0 +1,139 @@
+{
+  "title": "Notas e tarefas",
+  "settings": {
+    "notes_dir": {
+      "label": "Pasta das notas",
+      "description": "Onde ficam as notas (.md), as tarefas e o arquivo"
+    },
+    "extension": {
+      "label": "Extensão dos arquivos",
+      "description": "Extensão das notas, sem o ponto"
+    },
+    "glyph": {
+      "label": "Ícone na barra"
+    },
+    "abrir_em": {
+      "label": "Abrir a lateral em",
+      "description": "Aba mostrada ao apertar Super+N",
+      "ultima": "Última aba usada",
+      "notas": "Notas",
+      "tarefas": "Tarefas"
+    },
+    "densidade": {
+      "label": "Densidade da lista",
+      "confortavel": "Confortável",
+      "compacta": "Compacta"
+    },
+    "linhas_previa": {
+      "label": "Linhas de prévia",
+      "description": "Quantas linhas do texto aparecem embaixo do título (0 esconde)"
+    },
+    "estilo_cor": {
+      "label": "Como mostrar a cor",
+      "description": "Visual das notas com cor",
+      "ambos": "Faixa e fundo",
+      "barra": "Só a faixa lateral",
+      "fundo": "Só o fundo"
+    },
+    "animacoes": {
+      "label": "Animações"
+    },
+    "velocidade_animacao": {
+      "label": "Velocidade das animações",
+      "rapida": "Rápida",
+      "normal": "Normal",
+      "suave": "Suave"
+    },
+    "mostrar_atalhos": {
+      "label": "Mostrar atalhos no rodapé"
+    },
+    "ordem_notas": {
+      "label": "Ordem das notas",
+      "recentes": "Editadas recentemente",
+      "nome": "Nome",
+      "criacao": "Data de criação"
+    },
+    "abrir_em_previa": {
+      "label": "Abrir notas já formatadas",
+      "description": "Mostra o markdown formatado ao abrir; Ctrl+E volta a editar"
+    },
+    "concluidas_em_hoje": {
+      "label": "Mostrar concluídas em Hoje"
+    },
+    "som_concluir": {
+      "label": "Som ao concluir tarefa"
+    },
+    "lembretes": {
+      "label": "Lembretes",
+      "description": "Notificação na hora das tarefas com horário"
+    },
+    "lembrete_antecedencia": {
+      "label": "Avisar com antecedência (minutos)"
+    },
+    "resumo_matinal": {
+      "label": "Resumo da manhã",
+      "description": "Às 8h, uma notificação com as tarefas do dia"
+    },
+    "apagar_vazias": {
+      "label": "Apagar direto notas vazias",
+      "description": "Notas sem texto não vão para o Arquivo (dá para desfazer)"
+    },
+    "confirmar_exclusao": {
+      "label": "Confirmar antes de apagar para sempre"
+    },
+    "limpar_arquivo_dias": {
+      "label": "Limpar o Arquivo após (dias)",
+      "description": "Apaga de vez itens arquivados há mais tempo que isso; 0 = nunca"
+    },
+    "mesa_mostrar": {
+      "label": "Mostrar",
+      "ambos": "Tarefas e notas",
+      "notas": "Só notas",
+      "tarefas": "Só tarefas"
+    },
+    "mesa_quantidade": {
+      "label": "Quantos itens por seção"
+    },
+    "jira_url": {
+      "label": "Jira: endereço",
+      "description": "Ex.: https://suaempresa.atlassian.net (ou o endereço do Jira Server)"
+    },
+    "jira_email": {
+      "label": "Jira: e-mail da conta",
+      "description": "E-mail da conta Atlassian (Jira Cloud). A chave fica no chaveiro: secret-tool store --label=\"Jira (Noctalia)\" service noctalia-jira"
+    },
+    "jira_arredondar": {
+      "label": "Jira: arredondar o cronômetro",
+      "description": "Ao parar o cronômetro, o tempo é arredondado para o passo mais próximo",
+      "1": "1 minuto",
+      "5": "5 minutos",
+      "15": "15 minutos",
+      "30": "30 minutos"
+    },
+    "jira_max": {
+      "label": "Jira: tickets por filtro"
+    },
+    "jira_auth": {
+      "label": "Jira: autenticação",
+      "description": "Automático: e-mail + chave no Cloud, Bearer (PAT) no Server",
+      "auto": "Automática",
+      "basic": "E-mail + chave (Cloud)",
+      "bearer": "Bearer / PAT (Server)"
+    },
+    "jira_filtros": {
+      "label": "Jira: filtros extras",
+      "description": "Nome do filtro → JQL. Aparecem junto dos filtros rápidos"
+    },
+    "jira_cronometro": {
+      "label": "Jira: cronômetro",
+      "description": "Mostra o cronômetro nos tickets (iniciar, parar e já preencher o apontamento) e o tempo rodando na barra"
+    },
+    "jira_horas_padrao": {
+      "label": "Jira: horas por dia (padrão)",
+      "description": "Meta de seg a sex na planilha de horas; ajuste dia a dia na própria planilha (⚙)"
+    },
+    "mesa_id": {
+      "label": "Nome do widget (para o fundo de vidro)"
+    }
+  }
+}

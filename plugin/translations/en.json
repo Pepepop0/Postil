@@ -1,0 +1,139 @@
+{
+  "title": "Notes & tasks",
+  "settings": {
+    "notes_dir": {
+      "label": "Notes folder",
+      "description": "Where notes (.md), tasks and the archive live"
+    },
+    "extension": {
+      "label": "File extension",
+      "description": "Note file extension, without the dot"
+    },
+    "glyph": {
+      "label": "Bar icon"
+    },
+    "abrir_em": {
+      "label": "Open the side panel on",
+      "description": "Tab shown on Super+N",
+      "ultima": "Last used tab",
+      "notas": "Notes",
+      "tarefas": "Tasks"
+    },
+    "densidade": {
+      "label": "List density",
+      "confortavel": "Comfortable",
+      "compacta": "Compact"
+    },
+    "linhas_previa": {
+      "label": "Preview lines",
+      "description": "Lines of text under the title (0 hides)"
+    },
+    "estilo_cor": {
+      "label": "Color style",
+      "description": "How colored notes look",
+      "ambos": "Stripe and background",
+      "barra": "Side stripe only",
+      "fundo": "Background only"
+    },
+    "animacoes": {
+      "label": "Animations"
+    },
+    "velocidade_animacao": {
+      "label": "Animation speed",
+      "rapida": "Fast",
+      "normal": "Normal",
+      "suave": "Smooth"
+    },
+    "mostrar_atalhos": {
+      "label": "Show shortcut hints"
+    },
+    "ordem_notas": {
+      "label": "Note order",
+      "recentes": "Recently edited",
+      "nome": "Name",
+      "criacao": "Creation date"
+    },
+    "abrir_em_previa": {
+      "label": "Open notes formatted",
+      "description": "Show rendered markdown on open; Ctrl+E edits"
+    },
+    "concluidas_em_hoje": {
+      "label": "Show completed in Today"
+    },
+    "som_concluir": {
+      "label": "Sound on task completion"
+    },
+    "lembretes": {
+      "label": "Reminders",
+      "description": "Notify at the time of timed tasks"
+    },
+    "lembrete_antecedencia": {
+      "label": "Remind in advance (minutes)"
+    },
+    "resumo_matinal": {
+      "label": "Morning summary",
+      "description": "At 8am, a notification with today's tasks"
+    },
+    "apagar_vazias": {
+      "label": "Delete empty notes directly",
+      "description": "Notes without text skip the Archive (undo available)"
+    },
+    "confirmar_exclusao": {
+      "label": "Confirm before deleting forever"
+    },
+    "limpar_arquivo_dias": {
+      "label": "Clean Archive after (days)",
+      "description": "Permanently delete archived items older than this; 0 = never"
+    },
+    "mesa_mostrar": {
+      "label": "Show",
+      "ambos": "Tasks and notes",
+      "notas": "Notes only",
+      "tarefas": "Tasks only"
+    },
+    "mesa_quantidade": {
+      "label": "Items per section"
+    },
+    "jira_url": {
+      "label": "Jira: URL",
+      "description": "e.g. https://yourcompany.atlassian.net (or your Jira Server URL)"
+    },
+    "jira_email": {
+      "label": "Jira: account e-mail",
+      "description": "Atlassian account e-mail (Jira Cloud). The token lives in the keyring: secret-tool store --label=\"Jira (Noctalia)\" service noctalia-jira"
+    },
+    "jira_arredondar": {
+      "label": "Jira: timer rounding",
+      "description": "When stopping the timer, round to the nearest step",
+      "1": "1 minute",
+      "5": "5 minutes",
+      "15": "15 minutes",
+      "30": "30 minutes"
+    },
+    "jira_max": {
+      "label": "Jira: issues per filter"
+    },
+    "jira_auth": {
+      "label": "Jira: authentication",
+      "description": "Automatic: e-mail + token on Cloud, Bearer (PAT) on Server",
+      "auto": "Automatic",
+      "basic": "E-mail + token (Cloud)",
+      "bearer": "Bearer / PAT (Server)"
+    },
+    "jira_filtros": {
+      "label": "Jira: extra filters",
+      "description": "Filter name → JQL. Shown with the quick filters"
+    },
+    "jira_cronometro": {
+      "label": "Jira: timer",
+      "description": "Show the timer on issues (start, stop and prefill the worklog) and the running time on the bar"
+    },
+    "jira_horas_padrao": {
+      "label": "Jira: hours per day (default)",
+      "description": "Mon–Fri target in the timesheet; adjust per weekday in the timesheet itself (⚙)"
+    },
+    "mesa_id": {
+      "label": "Widget name (for the glass background)"
+    }
+  }
+}
