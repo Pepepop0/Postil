@@ -29,7 +29,7 @@ presa à direita da tela (**Super+N**) e numa janela grande (**Super+Shift+N**).
 ## Instalar
 
 ```bash
-git clone https://github.com/Pepepop0/postil.git
+git clone https://github.com/Pepepop0/Postil.git
 cd postil
 bash instalar.sh
 ```
