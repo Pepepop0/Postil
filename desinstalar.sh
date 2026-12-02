@@ -42,18 +42,18 @@ if [ -f "$INI" ]; then
   sudo rm -f "$INI" && ok "Busca do GNOME removida" || aviso "Não deu para remover $INI (precisa da senha)"
 fi
 
-# ── 3. Atalhos de teclado (só os das Notas) ───────────────────
+# ── 3. Atalhos de teclado (só os do Postil) ───────────────────
 passo "Atalhos de teclado"
 if command -v kwriteconfig6 >/dev/null; then
   for nome in noctalia-notas noctalia-notas-janela noctalia-tarefas; do
     kwriteconfig6 --file kglobalshortcutsrc --group services --group "net.local.$nome.desktop" --key _launch --delete || true
   done
   command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
-  ok "KWin: atalhos das Notas removidos"
+  ok "KWin: atalhos do Postil removidos"
 fi
 
 if command -v gsettings >/dev/null && gsettings list-schemas 2>/dev/null | grep -qx org.gnome.settings-daemon.plugins.media-keys; then
-  # Tira só os 3 atalhos das Notas; os outros atalhos personalizados ficam
+  # Tira só os 3 atalhos do Postil; os outros atalhos personalizados ficam
   python3 - <<'PY'
 import ast, subprocess
 BASE = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/"
@@ -73,7 +73,7 @@ gs("set", ESQ, "custom-keybindings", str([c for c in lista if c not in nossos]))
 if gs("get", "org.gnome.shell.keybindings", "focus-active-notification").endswith("[]"):
     gs("reset", "org.gnome.shell.keybindings", "focus-active-notification")
 PY
-  ok "GNOME: atalhos das Notas removidos (Super+N volta às notificações)"
+  ok "GNOME: atalhos do Postil removidos (Super+N volta às notificações)"
 fi
 
 HYPR="$CONFIG/hypr/hyprland.conf"

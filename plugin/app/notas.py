@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Notas: a janela das notas, tarefas, notas antigas e Jira.
+"""Postil: a janela das notas, tarefas, notas antigas e Jira.
 
 Uma janela de verdade (GTK4 + libadwaita): arrasta as bordas e as divisórias,
 maximiza, minimiza, encaixa. Usa o mesmo armazenamento e a mesma configuração
@@ -78,7 +78,7 @@ ABAS = [("notas", "Notas", "document-edit-symbolic"), ("tarefas", "Tarefas", "ob
         ("arquivo", "Arquivo", "user-trash-symbolic"), ("jira", "Jira", "applications-engineering-symbolic")]
 
 
-TITULO_LATERAL = "Notas (lateral)"
+TITULO_LATERAL = "Postil (lateral)"
 
 
 def ler_estado() -> dict:
@@ -102,7 +102,7 @@ def gravar_estado(**valores) -> None:
 
 class Janela(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, lateral: bool = False) -> None:
-        super().__init__(application=app, title=TITULO_LATERAL if lateral else "Notas", icon_name=APP_ID)
+        super().__init__(application=app, title=TITULO_LATERAL if lateral else "Postil", icon_name=APP_ID)
         # Guardado aqui: get_application() volta None depois que a janela é escondida/reaparece,
         # e aí a engrenagem (Configurações) e o "abrir na janela" quebravam.
         self.app = app
@@ -200,7 +200,7 @@ class Janela(Adw.ApplicationWindow):
         vista.add_bottom_bar(barra)
         ponto = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 760sp"))
         ponto.add_setter(barra, "reveal", True)
-        ponto.add_setter(topo, "title-widget", Adw.WindowTitle(title="Notas"))
+        ponto.add_setter(topo, "title-widget", Adw.WindowTitle(title="Postil"))
         self.add_breakpoint(ponto)
 
     def _virar_camada(self) -> None:
@@ -671,7 +671,7 @@ class App(Adw.Application):
 
     def trazer(self, janela: Gtk.Window) -> None:
         """Mostra e dá o foco. No GNOME, uma janela já aberta atrás das outras não vem para
-        a frente sem um "token" de ativação (aparece só o aviso "Notas está pronto"), mas
+        a frente sem um "token" de ativação (aparece só o aviso "Postil está pronto"), mas
         uma janela que acabou de aparecer vem: então esconde e mostra de novo."""
         if (GNOME and janela.get_visible() and not janela.is_active()
                 and not getattr(janela, "em_camada", False) and not janela.is_maximized()):
