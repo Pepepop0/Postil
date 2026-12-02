@@ -30,7 +30,7 @@ presa à direita da tela (**Super+N**) e numa janela grande (**Super+Shift+N**).
 
 ```bash
 git clone https://github.com/Pepepop0/Postil.git
-cd postil
+cd Postil
 bash instalar.sh
 ```
 
@@ -40,7 +40,7 @@ pacotes que estiverem faltando. Para pular essa parte, use
 
 No GNOME a senha também é pedida uma vez para instalar a busca (um arquivo em
 `/usr/share/gnome-shell/search-providers/`), e o Super+N do GNOME ("focar a
-notificação") passa a abrir as Notas.
+notificação") passa a abrir o Postil.
 
 Depois, **saia e entre de novo na sessão** para os atalhos e o plugin valerem.
 
@@ -52,7 +52,7 @@ Depois, **saia e entre de novo na sessão** para os atalhos e o plugin valerem.
 2. Copia o plugin para `~/.local/share/noctalia/plugins/notas-rapidas`. Se já
    houver uma versão lá, ela é guardada em
    `~/.local/share/noctalia/backup-notas-rapidas-DATA`.
-3. Registra o app: atalho "Notas" no menu de apps, ícone e serviço D-Bus
+3. Registra o app: atalho "Postil" no menu de apps, ícone e serviço D-Bus
    `dev.pedro.Notas`, para o app ficar pronto em segundo plano.
 4. Cria a pasta `~/Documentos/Notas` e as configurações iniciais (se ainda não
    existirem).
@@ -155,7 +155,7 @@ Os caminhos acima são relativos a `plugin/`. O [`plugin/README.md`](plugin/READ
 bash desinstalar.sh
 ```
 
-Remove o app, o plugin, a busca do GNOME e **só** os três atalhos das Notas
+Remove o app, o plugin, a busca do GNOME e **só** os três atalhos do Postil
 (os seus outros atalhos personalizados ficam). No Hyprland tira o bloco
 `notas-rapidas` do `hyprland.conf` (com backup). Falta só tirar
 `"pedro/notas-rapidas"` do `[plugins] enabled` no `config.toml` do Noctalia.

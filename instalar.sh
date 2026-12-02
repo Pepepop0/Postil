@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala o app "Notas e tarefas" (plugin pedro/notas-rapidas do Noctalia + app GTK).
+# Instala o Postil (plugin pedro/notas-rapidas do Noctalia + app GTK).
 # Feito para Ubuntu 25.10/26.04: GNOME (o Ubuntu padrão), KDE (KWin) ou Hyprland,
 # com ou sem o Noctalia.
 #
@@ -166,9 +166,9 @@ X-KDE-Shortcuts=$4
 EOF
     kwriteconfig6 --file kglobalshortcutsrc --group services --group "net.local.$1.desktop" --key _launch "$4"
   }
-  atalho_kde noctalia-notas        "Notas (lateral)"          "gapplication action dev.pedro.Notas lateral"         "Meta+N"
-  atalho_kde noctalia-notas-janela "Notas (janela)"           "gapplication action dev.pedro.Notas janela"          "Meta+Shift+N"
-  atalho_kde noctalia-tarefas      "Notas: tarefas (lateral)" "gapplication action dev.pedro.Notas lateral-tarefas" "Meta+Shift+T"
+  atalho_kde noctalia-notas        "Postil (lateral)"          "gapplication action dev.pedro.Notas lateral"         "Meta+N"
+  atalho_kde noctalia-notas-janela "Postil (janela)"           "gapplication action dev.pedro.Notas janela"          "Meta+Shift+N"
+  atalho_kde noctalia-tarefas      "Postil: tarefas (lateral)" "gapplication action dev.pedro.Notas lateral-tarefas" "Meta+Shift+T"
   command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
   ok "KWin: Super+N, Super+Shift+N, Super+Shift+T (valem depois de sair e entrar na sessão)"
 fi
@@ -185,9 +185,9 @@ def gs(*a):
 atuais = gs("get", ESQ, "custom-keybindings").removeprefix("@as ")
 lista = ast.literal_eval(atuais) if atuais else []
 for nome, rotulo, comando, tecla in (
-    ("notas-lateral", "Notas (lateral)", "gapplication action dev.pedro.Notas lateral", "<Super>n"),
-    ("notas-janela", "Notas (janela)", "gapplication action dev.pedro.Notas janela", "<Super><Shift>n"),
-    ("notas-tarefas", "Notas: tarefas", "gapplication action dev.pedro.Notas lateral-tarefas", "<Super><Shift>t"),
+    ("notas-lateral", "Postil (lateral)", "gapplication action dev.pedro.Notas lateral", "<Super>n"),
+    ("notas-janela", "Postil (janela)", "gapplication action dev.pedro.Notas janela", "<Super><Shift>n"),
+    ("notas-tarefas", "Postil: tarefas", "gapplication action dev.pedro.Notas lateral-tarefas", "<Super><Shift>t"),
 ):
     caminho = f"{BASE}{nome}/"
     if caminho not in lista:
@@ -309,7 +309,7 @@ No GNOME:
   - os atalhos já valem (o Super+N de "focar notificação" do GNOME foi liberado);
   - tecla Super e digite: acha notas e tarefas; "td Ligar pro João amanhã 15h" cria
     uma tarefa e "nt Ideias" cria uma nota;
-  - o ícone das Notas no dock mostra quantas tarefas há para hoje (fixe-o no dock).
+  - o ícone do Postil no dock mostra quantas tarefas há para hoje (fixe-o no dock).
 EOF
 else
   echo "Saia e entre de novo na sessão para os atalhos e o plugin do Noctalia valerem."

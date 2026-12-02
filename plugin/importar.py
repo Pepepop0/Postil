@@ -45,7 +45,7 @@ def nome_livre(pasta: Path, base: str) -> Path:
 
 
 def avisar(titulo: str, texto: str) -> None:
-    subprocess.run(["notify-send", "-a", "Notas", "-i", "document-import", titulo, texto], check=False)
+    subprocess.run(["notify-send", "-a", "Postil", "-i", "document-import", titulo, texto], check=False)
 
 
 def main(arquivos: list[str]) -> int:
