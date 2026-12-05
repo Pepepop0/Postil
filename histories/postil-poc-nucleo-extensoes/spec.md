@@ -26,23 +26,22 @@ Deu certo quando:
 3. **Extensão devolve dados, não desenha.** Ciclo Elm: o Core renderiza o `card` em GPUI e devolve eventos. O SDK não expõe tipos do GPUI. Descartado: comandos imperativos de desenho.
 4. **Contrato WIT** (pacote `postil:ext@1.0.0`; os campos finais são fixados no passo 2):
    ```
-   variant component { text(string), markdown(markdown-doc), metric(label: string, value: string),
-     list(list<item>), form(form-spec) }
+   variant component { text(string), markdown(markdown-doc), metric(metric), items(list<item>), form(form-spec) }
    record item { title: string, subtitle: option<string>, badge: option<string>, url: option<string>, action: option<string> }
    record markdown-doc { source: string, editable: bool }
-   record card { title: string, body: list<component> }
-   variant event { init(list<tuple<string,string>>), refresh, action(string), text-changed(string), submitted(list<tuple<string,string>>) }
+   record card { title: string, body: list<component>, buttons: list<button> }
+   variant event { init(list<field>), refresh, action(string), text-changed(string), submitted(list<field>) }
    export update: func(e: event) -> result<card, string>
    ```
    O estado vive no guest (opaco para o host). `update` devolve o card inteiro. `init` recebe a config. `refresh` é o evento periódico. Descartado: `view` e `on_event` separados, que dobram as chamadas.
-5. **Manifesto** `manifest.toml`: `id`, `title`, `sdk = 1`, `refresh_secs` (opcional, mínimo 30), `capabilities = ["http","storage","open_url"]`, e por host `[[http]] host = "x.atlassian.net", auth = "basic" | "bearer" | "header:PRIVATE-TOKEN", secret = "token"`. A config do usuário (URL, e-mail, JQL) fica em `config.toml`, ao lado do manifesto, passada em `init`.
+5. **Manifesto** `manifest.toml`: `id`, `title`, `sdk = 1`, `refresh_secs` (opcional, mínimo 30), `capabilities = ["http","storage","open_url"]`, e por host `[[http]] host = "x.atlassian.net"` (ou `host_config = "base_url"`, que lê o host da config do usuário), `auth = "basic" | "bearer" | "header:PRIVATE-TOKEN", secret = "token"`. Em `basic`, o valor do segredo é a string `email:api-token`. A config do usuário (URL, e-mail, JQL) fica em `config.toml`, ao lado do manifesto, passada em `init`.
 6. **Segredos** no Secret Service (crate `keyring`), gravados por `postil secret set <ext> <nome>` lendo stdin. A capacidade `secrets` não tem `get`: o host monta o cabeçalho de `auth` ao enviar a requisição, e o guest nunca vê o valor. Descartado: token em arquivo.
 7. **HTTP:** só `https`, só hosts exatos do manifesto, sem seguir redirect, timeout 10 s, resposta máx. 5 MiB. 401/403/429 voltam como erro ao guest, que mostra `Texto` de erro. `open_url` só aceita `http` e `https`.
 8. **Execução:** cada extensão tem uma thread de trabalho com fila, então `refresh` e eventos são serializados. Limite de 5 s por chamada via *epoch interruption*. O resultado volta à UI por canal. Trap ou timeout vira card de erro com ação "Recarregar", que reinstancia o componente. Cache do último resultado só em memória.
 9. **Layout:** grid de 12 colunas, `x, y, w, h` em células, tamanho padrão 4×3, mínimo 2×2. Card novo vai à primeira posição livre. Colisão no arrasto: rejeita e volta à posição anterior. Arquivo `~/.config/postil/layout.toml`. TOML corrompido: renomeia para `.bak` e gera o padrão. Entrada de extensão removida é ignorada. Módulo isolado, pois é o que mais muda. Descartado: canvas livre.
 10. **Notas:** uma nota por instalação, arquivo `note.md` no `storage`. Botão alterna leitura/edição. Salva com debounce de 500 ms e ao perder o foco. Escrita atômica (temp + rename). Editor simples: digitar, backspace, setas, colar. Leitura via `pulldown-cmark`: HTML cru é exibido como texto e links abrem por `open_url`. `storage` aceita nomes `[a-z0-9._-]` sem `/`.
 11. **Consultas.** Jira: `GET /rest/api/3/search/jql` com `assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC` (substituível em `config.toml`), 20 itens, sem paginação, `url` = `<base>/browse/<key>`. GitLab: `/merge_requests?scope=assigned_to_me&state=opened&per_page=20` e `/issues?scope=assigned_to_me&state=opened&per_page=20`, duas listas no mesmo card.
-12. **Estrutura (workspace Cargo):** `crates/postil-sdk`, `crates/postil-app` (módulos `grid/`, `host/`, `render/`, `storage/`), `extensions/{notes,jira,gitlab}`. `default-members = ["crates/*"]`. As extensões compilam com `scripts/build-extensions.sh` (`--target wasm32-wasip2`), que instala em `~/.local/share/postil/extensions/<id>/`. A lógica de mapeamento é pura e testável no alvo nativo; a cola guest fica sob `cfg(target_family = "wasm")`.
+12. **Estrutura (workspace Cargo):** `crates/postil-sdk`, `crates/postil-host` (host WASM sem GPUI: manifesto, runtime, worker, política HTTP, storage, segredos; separado para as extensões testarem contra o host real sem a UI), `crates/postil-app` (módulos `grid/`, `render/`, `app/`), `extensions/{notes,jira,gitlab}`. `default-members = ["crates/*"]`. As extensões compilam com `scripts/build-extensions.sh` (`--target wasm32-wasip2`), que instala em `${POSTIL_HOME:-~/.local/share/postil}/extensions/<id>/` (com `POSTIL_HOME`, config em `$POSTIL_HOME/config/` e dados em `$POSTIL_HOME/data/`). A lógica de mapeamento é pura e testável no alvo nativo; a cola guest fica sob `cfg(target_family = "wasm")`.
 13. **Versões:** `gpui = 0.2.2` e `wasmtime = 51.0.1`. Se o passo 1 falhar (GPUI não abre janela), parar e relatar antes de qualquer outro passo.
 14. **Manifesto ruim:** manifesto ausente, `.wasm` corrompido, `id` diferente da pasta, `id` duplicado ou `sdk` incompatível: a extensão é pulada com um card de erro. As demais carregam. Pasta de extensões inexistente: é criada.
 
@@ -51,16 +50,21 @@ Deu certo quando:
 - `rustup target list --installed`: só `x86_64-unknown-linux-gnu`; falta `wasm32-wasip2`.
 - crates.io: `gpui` 0.2.2 (2026-10-30), `wasmtime` 51.0.1 (estável), `keyring` 4.2.0, `pulldown-cmark` 0.13.6.
 - `XDG_SESSION_TYPE=wayland`; `org.freedesktop.secrets` ativo (gnome-keyring), `secret-tool` presente.
-- **Não verificado:** se `gpui` 0.2.2 compila e abre janela aqui; se o endpoint `/search/jql` é o atual do Jira Cloud (confirmar no passo 7).
+- Passo 1: `gpui` 0.2.2 compila e abre janela no Hyprland (`hyprctl clients`: `class=postil`, `mapped=true`). Precisou de patch em `vendor/xattr` (`libc::ENOATTR` não existe no Linux).
+- `scripts/build-extensions.sh` com `POSTIL_HOME` temporário sai com 0 e instala `notes`, `jira` e `gitlab`; `Host::scan` carrega as três.
+- Docs oficiais baixadas e conferidas por `grep`: Jira Cloud tem `GET /rest/api/3/search/jql` (`maxResults`, `isLast`, `fields`); GitLab documenta `scope=assigned_to_me`, `reviewer_username` e `GET /user`.
+- Após a última edição: `cargo build`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` saem com 0 (43 testes passam); `grep -rniwE 'jira|gitlab|notes' crates/postil-app` não retorna nada.
+- GUI com as três extensões reais instaladas: a janela abre e o log não tem panic.
+- **Não verificado:** captura de tela (sem `grim`; o portal não devolveu arquivo), então conteúdo dos cards, arrasto com mouse real e edição de nota na UI não foram vistos. Nenhuma chamada a Jira ou GitLab reais (CA-15 aberto, exige tokens do autor).
 
 ## Critérios de Aceite
 - **CA-01** `cargo build` e `scripts/build-extensions.sh` terminam com código 0.
 - **CA-02** `cargo test --workspace` passa.
 - **CA-03** `cargo clippy --workspace --all-targets -- -D warnings` limpo.
 - **CA-04** `grep -rniwE 'jira|gitlab|notes' crates/postil-app` não retorna nada.
-- **CA-05** Teste `host::loads_valid_and_skips_invalid_extensions`: manifesto ausente, id duplicado, `sdk` incompatível e `.wasm` corrompido geram erro, e a extensão válida carrega.
+- **CA-05** Teste `host::loads_valid_and_skips_invalid_extensions`: manifesto ausente, id diferente da pasta, `sdk` incompatível e `.wasm` corrompido geram erro (id duplicado é impossível: o id é o nome da pasta), e a extensão válida carrega.
 - **CA-06** `host::rejects_http_to_undeclared_host` e `host::rejects_non_https_and_redirects`.
-- **CA-07** `host::injects_secret_without_exposing_it`: servidor local recebe `Authorization` com o token; o `Debug` de qualquer tipo visível ao guest não o contém e o WIT não tem função que o devolva.
+- **CA-07** `host::injects_secret_without_exposing_it`: o transporte HTTP (porta `Transport`, fake no teste) recebe `Authorization` com o token; o `Debug` de qualquer tipo visível ao guest não o contém e o WIT não tem função que o devolva.
 - **CA-08** `host::extension_trap_and_timeout_become_error_card`: `panic` e loop infinito (5 s) viram card de erro; as outras extensões seguem; "Recarregar" reinstancia.
 - **CA-09** `host::open_url_accepts_only_http_https` e `storage::rejects_path_traversal`.
 - **CA-10** `notes::edit_persists_across_restart` e `storage::write_is_atomic`.
@@ -84,11 +88,11 @@ Deu certo quando:
 - [x] 1. Workspace, `rustup target add wasm32-wasip2` e janela GPUI com um texto. Portão da decisão 13.
 - [x] 2. WIT mínimo e extensão "hello" devolvendo `Texto`; host carrega e renderiza.
 - [x] 3. Contrato completo, manifesto, varredura, thread de trabalho, epoch e card de erro (CA-04, 05, 08).
-- [ ] 4. Grid, arrasto e persistência TOML (CA-11).
-- [ ] 5. `storage` e `open_url`; extensão Notas com editor e leitura Markdown (CA-09, 10, 13).
-- [ ] 6. `http` e `secrets`, CLI `postil secret set` (CA-06, 07, 14).
-- [ ] 7. Extensões GitLab e Jira (CA-12).
-- [ ] 8. Rodada manual e CA-01 a CA-03, CA-15.
+- [x] 4. Grid, arrasto e persistência TOML (CA-11).
+- [x] 5. `storage` e `open_url`; extensão Notas com editor e leitura Markdown (CA-09, 10, 13).
+- [x] 6. `http` e `secrets`, CLI `postil secret set` (CA-06, 07, 14).
+- [x] 7. Extensões GitLab e Jira (CA-12).
+- [ ] 8. Rodada manual e CA-01 a CA-03, CA-15. (CA-01 a CA-03 feitos; falta CA-15, que precisa de tokens reais.)
 
 ## Questões em Aberto
 Nenhuma. O autor delegou os detalhes de design à recomendação por ser POC. O layout (decisão 9) pode mudar sem afetar o contrato.
