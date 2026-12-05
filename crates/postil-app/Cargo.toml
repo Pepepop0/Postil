@@ -1,0 +1,12 @@
+[package]
+name = "postil-app"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "postil"
+path = "src/main.rs"
+
+[dependencies]
+gpui.workspace = true

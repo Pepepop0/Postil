@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[workspace.dependencies]
+gpui = "=0.2.2"
+
+# WORKAROUND(postil-xattr-enoattr): xattr 0.2.3 (via gpui -> zed-async-tar) references libc::ENOATTR, which libc lacks on Linux.
+[patch.crates-io]
+xattr = { path = "vendor/xattr" }
