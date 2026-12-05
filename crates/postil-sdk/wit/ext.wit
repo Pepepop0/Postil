@@ -1,0 +1,53 @@
+package postil:ext@1.0.0;
+
+interface types {
+  record field { name: string, value: string }
+
+  record item {
+    title: string,
+    subtitle: option<string>,
+    badge: option<string>,
+    url: option<string>,
+    action: option<string>,
+  }
+
+  record markdown-doc { source: string, editable: bool }
+  record metric { label: string, value: string }
+  record form-spec { fields: list<string>, submit-label: string }
+
+  variant component {
+    text(string),
+    markdown(markdown-doc),
+    metric(metric),
+    items(list<item>),
+    form(form-spec),
+  }
+
+  record button { id: string, label: string }
+  record card { title: string, body: list<component>, buttons: list<button> }
+
+  variant event {
+    init(list<field>),
+    refresh,
+    action(string),
+    text-changed(string),
+    submitted(list<field>),
+  }
+}
+
+interface host {
+  use types.{field};
+
+  record http-response { status: u16, body: list<u8> }
+
+  http-get: func(url: string, headers: list<field>) -> result<http-response, string>;
+  storage-read: func(name: string) -> result<option<list<u8>>, string>;
+  storage-write: func(name: string, data: list<u8>) -> result<_, string>;
+  open-url: func(url: string) -> result<_, string>;
+}
+
+world extension {
+  import host;
+  use types.{event, card};
+  export update: func(e: event) -> result<card, string>;
+}

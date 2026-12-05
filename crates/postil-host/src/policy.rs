@@ -1,0 +1,158 @@
+//! Outbound HTTP policy: https only, exact host and port allowlist, host-side authentication.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use url::Url;
+
+use crate::manifest::{AuthScheme, HttpRule};
+
+const HTTPS_PORT: u16 = 443;
+const FORBIDDEN_GUEST_HEADERS: [&str; 3] = ["authorization", "proxy-authorization", "cookie"];
+
+#[derive(Debug, Clone)]
+pub struct ResolvedRule {
+    host: String,
+    port: u16,
+    pub auth: Option<AuthScheme>,
+    pub secret: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HttpPolicy {
+    rules: Vec<ResolvedRule>,
+}
+
+impl HttpPolicy {
+    /// Resolves `host_config` rules against the user's config. A rule whose config key is
+    /// missing or is not an https URL never matches.
+    pub fn resolve(rules: &[HttpRule], config: &[(String, String)]) -> Self {
+        let resolved = rules
+            .iter()
+            .filter_map(|rule| resolve_rule(rule, config))
+            .collect();
+        Self { rules: resolved }
+    }
+
+    pub fn authorize(&self, raw_url: &str) -> Result<(Url, &ResolvedRule), String> {
+        let url = Url::parse(raw_url).map_err(|e| format!("invalid url: {e}"))?;
+        if url.scheme() != "https" {
+            return Err("only https urls are allowed".to_owned());
+        }
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err("credentials in urls are not allowed".to_owned());
+        }
+        let host = url.host_str().unwrap_or_default();
+        let port = url.port_or_known_default().unwrap_or(HTTPS_PORT);
+        let rule = self
+            .rules
+            .iter()
+            .find(|rule| rule.host.eq_ignore_ascii_case(host) && rule.port == port)
+            .ok_or_else(|| format!("host '{host}' is not allowed by the manifest"))?;
+        Ok((url, rule))
+    }
+}
+
+fn resolve_rule(rule: &HttpRule, config: &[(String, String)]) -> Option<ResolvedRule> {
+    let (host, port) = match (&rule.host, &rule.host_config) {
+        (Some(host), _) => (host.clone(), HTTPS_PORT),
+        (None, Some(key)) => {
+            let value = config
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, v)| v)?;
+            let url = Url::parse(value)
+                .ok()
+                .filter(|url| url.scheme() == "https")?;
+            (url.host_str()?.to_owned(), url.port_or_known_default()?)
+        }
+        (None, None) => return None,
+    };
+    Some(ResolvedRule {
+        host,
+        port,
+        auth: rule.auth.clone(),
+        secret: rule.secret.clone(),
+    })
+}
+
+impl ResolvedRule {
+    /// Rejects guest headers that could smuggle credentials past the host.
+    pub fn check_guest_header(&self, name: &str) -> Result<(), String> {
+        let own = match &self.auth {
+            Some(AuthScheme::Header(header)) => Some(header.as_str()),
+            _ => None,
+        };
+        let forbidden = FORBIDDEN_GUEST_HEADERS
+            .iter()
+            .any(|h| name.eq_ignore_ascii_case(h))
+            || own.is_some_and(|h| name.eq_ignore_ascii_case(h));
+        if forbidden {
+            return Err(format!("header '{name}' is managed by the host"));
+        }
+        Ok(())
+    }
+
+    /// Builds the authentication header for a secret value.
+    pub fn auth_header(&self, secret_value: &str) -> Option<(String, String)> {
+        match self.auth.as_ref()? {
+            AuthScheme::Basic => Some((
+                "Authorization".into(),
+                format!("Basic {}", STANDARD.encode(secret_value)),
+            )),
+            AuthScheme::Bearer => Some(("Authorization".into(), format!("Bearer {secret_value}"))),
+            AuthScheme::Header(name) => Some((name.clone(), secret_value.to_owned())),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn policy() -> HttpPolicy {
+        let rules = [HttpRule {
+            host: None,
+            host_config: Some("base_url".into()),
+            auth: Some(AuthScheme::Bearer),
+            secret: Some("token".into()),
+        }];
+        HttpPolicy::resolve(
+            &rules,
+            &[("base_url".into(), "https://git.example.com:8443/x".into())],
+        )
+    }
+
+    #[test]
+    fn matches_exact_host_and_port_only() {
+        let policy = policy();
+        assert!(policy.authorize("https://git.example.com:8443/api").is_ok());
+        assert!(policy.authorize("https://git.example.com/api").is_err());
+        assert!(
+            policy
+                .authorize("https://evil.git.example.com:8443/")
+                .is_err()
+        );
+        assert!(policy.authorize("http://git.example.com:8443/").is_err());
+        assert!(
+            policy
+                .authorize("https://user:pw@git.example.com:8443/")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn basic_auth_encodes_secret() {
+        let rule = HttpRule {
+            host: Some("a.com".into()),
+            host_config: None,
+            auth: Some(AuthScheme::Basic),
+            secret: Some("t".into()),
+        };
+        let policy = HttpPolicy::resolve(&[rule], &[]);
+        let (_, rule) = policy.authorize("https://a.com/").unwrap();
+        assert_eq!(
+            rule.auth_header("me@x.com:tok").unwrap().1,
+            "Basic bWVAeC5jb206dG9r"
+        );
+    }
+}

@@ -1,0 +1,9 @@
+id = "fixture"
+title = "Fixture"
+sdk = 1
+capabilities = ["http", "storage", "open_url"]
+
+[[http]]
+host_config = "base_url"
+auth = "bearer"
+secret = "token"

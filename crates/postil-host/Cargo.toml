@@ -1,0 +1,24 @@
+[package]
+name = "postil-host"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+# Helpers that compile extensions to WASM for integration tests.
+testing = []
+
+[dependencies]
+wasmtime.workspace = true
+wasmtime-wasi.workspace = true
+keyring.workspace = true
+ureq.workspace = true
+serde.workspace = true
+toml.workspace = true
+url.workspace = true
+base64.workspace = true
+async-channel.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+postil-host = { path = ".", features = ["testing"] }

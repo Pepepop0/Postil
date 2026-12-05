@@ -82,8 +82,8 @@ Deu certo quando:
 
 ## Ordem de Construção
 - [x] 1. Workspace, `rustup target add wasm32-wasip2` e janela GPUI com um texto. Portão da decisão 13.
-- [ ] 2. WIT mínimo e extensão "hello" devolvendo `Texto`; host carrega e renderiza.
-- [ ] 3. Contrato completo, manifesto, varredura, thread de trabalho, epoch e card de erro (CA-04, 05, 08).
+- [x] 2. WIT mínimo e extensão "hello" devolvendo `Texto`; host carrega e renderiza.
+- [x] 3. Contrato completo, manifesto, varredura, thread de trabalho, epoch e card de erro (CA-04, 05, 08).
 - [ ] 4. Grid, arrasto e persistência TOML (CA-11).
 - [ ] 5. `storage` e `open_url`; extensão Notas com editor e leitura Markdown (CA-09, 10, 13).
 - [ ] 6. `http` e `secrets`, CLI `postil secret set` (CA-06, 07, 14).
