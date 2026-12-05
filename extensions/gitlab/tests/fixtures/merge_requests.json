@@ -1,0 +1,4 @@
+[
+  {"iid": 7, "title": "Add feature flag", "web_url": "https://gitlab.example.com/acme/app/-/merge_requests/7", "draft": false, "references": {"short": "!7", "relative": "!7", "full": "acme/app!7"}},
+  {"iid": 9, "title": "Draft: refactor", "web_url": "https://gitlab.example.com/acme/app/-/merge_requests/9", "draft": true, "references": {"short": "!9", "relative": "!9", "full": "acme/app!9"}}
+]

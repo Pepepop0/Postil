@@ -1,0 +1,10 @@
+id = "jira"
+title = "Jira"
+sdk = 1
+refresh_secs = 300
+capabilities = ["http"]
+
+[[http]]
+host_config = "base_url"
+auth = "basic"
+secret = "token"

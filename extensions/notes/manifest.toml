@@ -1,0 +1,4 @@
+id = "notes"
+title = "Notes"
+sdk = 1
+capabilities = ["storage"]

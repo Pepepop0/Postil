@@ -1,0 +1,224 @@
+//! Turns a card's components into GPUI elements and wires their events to the worker.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, div, px,
+};
+use postil_host::{
+    Button, Command, Component, Event, Field, FormSpec, Item, MarkdownDoc, Metric, Worker,
+};
+
+use super::button::button;
+use super::editor::TextEditor;
+use super::link::open_link;
+use super::markdown_view::markdown_view;
+use crate::theme;
+
+/// Editors of a card, keyed by (component index, field index; 0 for markdown).
+pub type Widgets = HashMap<(usize, usize), Entity<TextEditor>>;
+
+pub struct BodyCtx<'a> {
+    /// Unique per card; prefix of every element id.
+    pub scope: &'a str,
+    /// `None` for cards without a running extension.
+    pub worker: Option<Rc<Worker>>,
+    pub widgets: &'a Widgets,
+}
+
+impl BodyCtx<'_> {
+    /// Sends an event to the card's extension; does nothing for cards without one.
+    fn sender(&self) -> impl Fn(Event) + 'static {
+        let worker = self.worker.clone();
+        move |event| {
+            if let Some(worker) = &worker {
+                worker.send(Command::Event(event));
+            }
+        }
+    }
+
+    fn scoped(&self, component: usize) -> SharedString {
+        format!("{}/{component}", self.scope).into()
+    }
+}
+
+pub fn render_components(components: &[Component], ctx: &BodyCtx) -> Vec<AnyElement> {
+    components
+        .iter()
+        .enumerate()
+        .map(|(ix, component)| match component {
+            Component::Text(text) => text_view(text),
+            Component::Markdown(doc) => markdown_component(ix, doc, ctx),
+            Component::Metric(metric) => metric_view(metric),
+            Component::Items(items) => items_view(ix, items, ctx),
+            Component::Form(form) => form_view(ix, form, ctx),
+        })
+        .collect()
+}
+
+pub fn render_buttons(buttons: &[Button], ctx: &BodyCtx) -> Option<AnyElement> {
+    if buttons.is_empty() {
+        return None;
+    }
+    let row = div().flex().flex_row().flex_wrap().gap_2();
+    let send = Rc::new(ctx.sender());
+    let row = row.children(buttons.iter().enumerate().map(|(ix, b)| {
+        let (send, id) = (send.clone(), b.id.clone());
+        button(("action", ix), b.label.clone(), move |_, _, _| {
+            send(Event::Action(id.clone()))
+        })
+    }));
+    Some(row.into_any_element())
+}
+
+fn text_view(text: &str) -> AnyElement {
+    div().child(text.to_string()).into_any_element()
+}
+
+fn metric_view(metric: &Metric) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .text_size(px(theme::SMALL_TEXT_SIZE))
+                .text_color(theme::muted())
+                .child(metric.label.clone()),
+        )
+        .child(
+            div()
+                .text_size(px(theme::METRIC_TEXT_SIZE))
+                .child(metric.value.clone()),
+        )
+        .into_any_element()
+}
+
+fn markdown_component(ix: usize, doc: &MarkdownDoc, ctx: &BodyCtx) -> AnyElement {
+    if !doc.editable {
+        return markdown_view(&doc.source, &ctx.scoped(ix));
+    }
+    let Some(editor) = ctx.widgets.get(&(ix, 0)) else {
+        return text_view(&doc.source);
+    };
+    div()
+        .flex_1()
+        .min_h(px(120.0))
+        .child(editor.clone())
+        .into_any_element()
+}
+
+fn items_view(ix: usize, items: &[Item], ctx: &BodyCtx) -> AnyElement {
+    let scope = ctx.scoped(ix);
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .children(
+            items
+                .iter()
+                .enumerate()
+                .map(|(i, item)| item_row(item, (scope.clone(), i), ctx)),
+        )
+        .into_any_element()
+}
+
+fn item_row(item: &Item, id: (SharedString, usize), ctx: &BodyCtx) -> AnyElement {
+    let text = div()
+        .flex_1()
+        .flex()
+        .flex_col()
+        .child(div().child(item.title.clone()))
+        .children(item.subtitle.clone().map(|subtitle| {
+            div()
+                .text_size(px(theme::SMALL_TEXT_SIZE))
+                .text_color(theme::muted())
+                .child(subtitle)
+        }));
+    let row = div()
+        .id(id)
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .rounded_md()
+        .child(text)
+        .children(item.badge.clone().map(badge));
+    if item.url.is_none() && item.action.is_none() {
+        return row.into_any_element();
+    }
+    let url = item.url.clone();
+    let action = item.action.clone();
+    let send = ctx.sender();
+    row.cursor_pointer()
+        .hover(|style| style.bg(theme::title_bar()))
+        .on_click(move |_, _, cx| {
+            if let Some(url) = &url {
+                open_link(url, cx);
+            }
+            if let Some(action) = &action {
+                send(Event::Action(action.clone()));
+            }
+        })
+        .into_any_element()
+}
+
+fn badge(text: String) -> impl IntoElement {
+    div()
+        .px_2()
+        .rounded_md()
+        .bg(theme::code_background())
+        .text_size(px(theme::SMALL_TEXT_SIZE))
+        .text_color(theme::accent())
+        .child(text)
+}
+
+fn form_view(ix: usize, form: &FormSpec, ctx: &BodyCtx) -> AnyElement {
+    let inputs: Vec<(String, Entity<TextEditor>)> = form
+        .fields
+        .iter()
+        .enumerate()
+        .filter_map(|(f, name)| Some((name.clone(), ctx.widgets.get(&(ix, f))?.clone())))
+        .collect();
+    let rows: Vec<_> = inputs
+        .iter()
+        .map(|(name, editor)| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .text_size(px(theme::SMALL_TEXT_SIZE))
+                        .text_color(theme::muted())
+                        .child(name.clone()),
+                )
+                .child(div().h(px(theme::TEXT_SIZE * 2.2)).child(editor.clone()))
+        })
+        .collect();
+    let send = ctx.sender();
+    let submit = button(
+        ("submit", ix),
+        form.submit_label.clone(),
+        move |_, _, cx| {
+            let fields: Vec<Field> = inputs
+                .iter()
+                .map(|(name, editor)| Field {
+                    name: name.clone(),
+                    value: editor.read(cx).text().to_string(),
+                })
+                .collect();
+            send(Event::Submitted(fields));
+        },
+    );
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .children(rows)
+        .child(div().flex().child(submit))
+        .into_any_element()
+}

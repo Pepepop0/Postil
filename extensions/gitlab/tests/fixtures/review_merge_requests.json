@@ -1,0 +1,4 @@
+[
+  {"iid": 7, "title": "Add feature flag", "web_url": "https://gitlab.example.com/acme/app/-/merge_requests/7", "draft": false, "references": {"full": "acme/app!7"}},
+  {"iid": 3, "title": "Bump deps", "web_url": "https://gitlab.example.com/acme/lib/-/merge_requests/3", "draft": false, "references": {"full": "acme/lib!3"}}
+]

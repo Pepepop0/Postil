@@ -1,0 +1,2 @@
+base_url = "https://yourorg.atlassian.net"
+# jql = "assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC"

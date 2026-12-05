@@ -1,0 +1,7 @@
+{
+  "issues": [
+    {"id": "10001", "key": "DEMO-1", "fields": {"summary": "Fix the login page", "status": {"name": "In Progress"}}},
+    {"id": "10002", "key": "DEMO-22", "fields": {"summary": "Write docs", "status": {"name": "To Do"}}}
+  ],
+  "isLast": true
+}

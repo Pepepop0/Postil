@@ -1,0 +1,10 @@
+id = "gitlab"
+title = "GitLab"
+sdk = 1
+refresh_secs = 300
+capabilities = ["http"]
+
+[[http]]
+host_config = "base_url"
+auth = "header:PRIVATE-TOKEN"
+secret = "token"

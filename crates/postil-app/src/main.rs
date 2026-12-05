@@ -1,38 +1,29 @@
-use gpui::{
-    App, AppContext, Application, Context, IntoElement, ParentElement, Render, Styled,
-    TitlebarOptions, Window, WindowOptions, div, rgb,
-};
+use std::io;
+use std::process::ExitCode;
 
-struct Hello;
+use postil_app::secret_cli::{self, Invocation};
+use postil_host::ports::KeyringSecrets;
 
-impl Render for Hello {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .size_full()
-            .items_center()
-            .justify_center()
-            .bg(rgb(0x1e1e2e))
-            .text_color(rgb(0xcdd6f4))
-            .child("Postil")
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match secret_cli::parse(&args) {
+        Invocation::Gui => {
+            postil_app::app::run();
+            ExitCode::SUCCESS
+        }
+        Invocation::Usage => {
+            eprintln!("{}", secret_cli::USAGE);
+            ExitCode::from(2)
+        }
+        Invocation::SecretSet { extension, name } => {
+            let target = (extension.as_str(), name.as_str());
+            match secret_cli::set_secret(&KeyringSecrets, target, io::stdin()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(message) => {
+                    eprintln!("postil: {message}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
     }
-}
-
-fn window_options() -> WindowOptions {
-    WindowOptions {
-        titlebar: Some(TitlebarOptions {
-            title: Some("Postil".into()),
-            ..Default::default()
-        }),
-        app_id: Some("postil".into()),
-        ..Default::default()
-    }
-}
-
-fn main() {
-    Application::new().run(|cx: &mut App| {
-        cx.open_window(window_options(), |_, cx| cx.new(|_| Hello))
-            .expect("failed to open window");
-        cx.activate(true);
-    });
 }
