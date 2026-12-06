@@ -21,6 +21,7 @@ pub enum TextKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextBlock {
     pub kind: TextKind,
+    pub quote: bool,
     pub text: String,
     pub spans: Vec<Span>,
 }
@@ -63,6 +64,7 @@ struct Builder {
     /// One entry per open list: the next number for ordered lists, `None` for bullets.
     lists: Vec<Option<u64>>,
     pending_item: Option<TextKind>,
+    quote_depth: u32,
 }
 
 impl Builder {
@@ -104,6 +106,10 @@ impl Builder {
                 self.lists.push(first);
             }
             Tag::Item => self.start_item(),
+            Tag::BlockQuote(_) => {
+                self.flush();
+                self.quote_depth += 1;
+            }
             Tag::Emphasis => self.italic_depth += 1,
             Tag::Strong => self.bold_depth += 1,
             Tag::Strikethrough => self.strike_depth += 1,
@@ -119,6 +125,10 @@ impl Builder {
                 self.flush()
             }
             TagEnd::CodeBlock => self.end_code(),
+            TagEnd::BlockQuote(_) => {
+                self.flush();
+                self.quote_depth = self.quote_depth.saturating_sub(1);
+            }
             TagEnd::List(_) => {
                 self.flush();
                 self.lists.pop();
@@ -161,6 +171,7 @@ impl Builder {
         let kind = self.pending_item.take().unwrap_or(kind);
         self.current = Some(TextBlock {
             kind,
+            quote: self.quote_depth > 0,
             text: String::new(),
             spans: Vec::new(),
         });

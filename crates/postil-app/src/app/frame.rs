@@ -1,8 +1,9 @@
 //! One card: title bar (drag to move), body and the resize handle.
 
+use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, div, px,
+    ParentElement, Rgba, SharedString, StatefulInteractiveElement, Styled, div, px,
 };
 use postil_host::Command;
 
@@ -19,13 +20,8 @@ impl Hub {
         bounds: PixelRect,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let dragging = self.dragging(&card.id);
-        let blocked = dragging && !self.drop_is_free(&card.id);
-        let border = match (dragging, blocked) {
-            (_, true) => theme::danger(),
-            (true, false) => theme::accent(),
-            _ => theme::border(),
-        };
+        let accent = theme::card_accent(&card.id);
+        let (fill, outline) = self.card_colors(card);
         div()
             .id(element_id("card", &card.id))
             .absolute()
@@ -35,15 +31,39 @@ impl Hub {
             .h(px(bounds.height))
             .flex()
             .flex_col()
-            .bg(theme::card())
+            .bg(fill)
             .border_1()
-            .border_color(border)
-            .rounded_lg()
+            .border_color(outline)
+            .rounded(px(theme::RADIUS_CARD))
             .overflow_hidden()
+            .when(card.error.is_none(), |card_el| {
+                card_el.child(div().absolute().size_full().bg(theme::tint(accent, 0.07)))
+            })
+            .child(accent_bar(accent))
             .child(self.title_bar(card, cx))
             .child(body(card))
             .child(self.resize_handle(card, cx))
             .into_any_element()
+    }
+
+    /// Surface fill and outline: danger while the card is in error, accent or red while dragged.
+    fn card_colors(&self, card: &CardState) -> (Rgba, Rgba) {
+        let (fill, outline) = match card.error {
+            Some(_) => (theme::danger_fill(), theme::danger_border()),
+            None => (theme::surface(), theme::border()),
+        };
+        if !self.dragging(&card.id) {
+            return (fill, outline);
+        }
+        let blocked = !self.drop_is_free(&card.id);
+        (
+            fill,
+            if blocked {
+                theme::danger()
+            } else {
+                theme::accent()
+            },
+        )
     }
 
     fn title_bar(&self, card: &CardState, cx: &mut Context<Self>) -> impl IntoElement {
@@ -52,12 +72,14 @@ impl Hub {
             .id(element_id("title", &card.id))
             .h(px(theme::TITLE_BAR_HEIGHT))
             .flex_shrink_0()
-            .px_3()
+            .px(px(theme::CARD_PAD_X))
             .flex()
             .items_center()
-            .bg(theme::title_bar())
-            .text_size(px(theme::SMALL_TEXT_SIZE))
-            .text_color(theme::muted())
+            .border_b_1()
+            .border_color(theme::hairline())
+            .text_size(px(theme::CARD_TITLE_SIZE))
+            .font_weight(theme::WEIGHT_BOLD)
+            .text_color(theme::text())
             .cursor_move()
             .on_mouse_down(
                 MouseButton::Left,
@@ -83,8 +105,17 @@ impl Hub {
             .right_0()
             .bottom_0()
             .size(px(theme::RESIZE_HANDLE))
-            .bg(theme::border())
             .cursor_nwse_resize()
+            .child(
+                div()
+                    .absolute()
+                    .right(px(3.0))
+                    .bottom(px(3.0))
+                    .size(px(7.0))
+                    .border_r_2()
+                    .border_b_2()
+                    .border_color(theme::grip()),
+            )
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |hub, event: &MouseDownEvent, _, cx| {
@@ -106,6 +137,17 @@ impl Hub {
     }
 }
 
+fn accent_bar(accent: Rgba) -> impl IntoElement {
+    div()
+        .absolute()
+        .left_0()
+        .top(px(theme::CARD_PAD_Y))
+        .bottom(px(theme::CARD_PAD_Y))
+        .w(px(theme::ACCENT_BAR_WIDTH))
+        .rounded(px(theme::RADIUS_BAR))
+        .bg(accent)
+}
+
 fn body(card: &CardState) -> impl IntoElement {
     let ctx = BodyCtx {
         scope: &card.id,
@@ -125,10 +167,11 @@ fn body(card: &CardState) -> impl IntoElement {
         .flex_1()
         .min_h(px(0.0))
         .overflow_y_scroll()
-        .p_3()
+        .px(px(theme::CARD_PAD_X))
+        .py(px(theme::CARD_PAD_Y))
         .flex()
         .flex_col()
-        .gap_2()
+        .gap(px(theme::LIST_GAP))
         .text_size(px(theme::TEXT_SIZE))
         .text_color(theme::text())
         .children(content)

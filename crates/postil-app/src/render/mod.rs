@@ -3,6 +3,7 @@
 mod button;
 mod components;
 mod editor;
+mod label;
 mod link;
 pub mod markdown;
 mod markdown_view;

@@ -196,3 +196,30 @@ fn only_http_and_https_links_are_openable() {
         assert!(openable(bad).is_none(), "{bad}");
     }
 }
+
+#[test]
+fn markdown_marks_blockquote_paragraphs() {
+    let blocks = parse("> quoted\n\nplain");
+
+    let quotes: Vec<(bool, &str)> = blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Text(t) => Some((t.quote, t.text.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(quotes, [(true, "quoted"), (false, "plain")]);
+}
+
+#[test]
+fn card_accent_is_stable_and_spreads_over_the_palette() {
+    use std::collections::HashSet;
+
+    use postil_app::theme::card_accent;
+
+    assert_eq!(card_accent("alpha-card"), card_accent("alpha-card"));
+    let colors: HashSet<String> = (0..64)
+        .map(|i| format!("{:?}", card_accent(&format!("ext-{i}"))))
+        .collect();
+    assert!(colors.len() >= 6, "only {} distinct accents", colors.len());
+}

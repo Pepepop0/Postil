@@ -11,6 +11,7 @@ use postil_host::{Button, Command, Component, Event, Field, FormSpec, Item, Mark
 
 use super::button::button;
 use super::editor::TextEditor;
+use super::label::section_label;
 use super::link::open_link;
 use super::markdown_view::markdown_view;
 use super::sink::CommandSink;
@@ -65,7 +66,7 @@ pub fn render_buttons(buttons: &[Button], ctx: &BodyCtx) -> Option<AnyElement> {
     if buttons.is_empty() {
         return None;
     }
-    let row = div().flex().flex_row().flex_wrap().gap_2();
+    let row = div().flex().flex_row().flex_wrap().gap(px(theme::LIST_GAP));
     let send = Rc::new(ctx.sender());
     let row = row.children(buttons.iter().enumerate().map(|(ix, b)| {
         let (send, id) = (send.clone(), b.id.clone());
@@ -84,15 +85,11 @@ fn metric_view(metric: &Metric) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .child(
-            div()
-                .text_size(px(theme::SMALL_TEXT_SIZE))
-                .text_color(theme::muted())
-                .child(metric.label.clone()),
-        )
+        .child(section_label(&metric.label))
         .child(
             div()
                 .text_size(px(theme::METRIC_TEXT_SIZE))
+                .font_weight(theme::WEIGHT_EXTRA_BOLD)
                 .child(metric.value.clone()),
         )
         .into_any_element()
@@ -117,7 +114,7 @@ fn items_view(ix: usize, items: &[Item], ctx: &BodyCtx) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap(px(theme::LIST_GAP))
         .children(
             items
                 .iter()
@@ -132,10 +129,14 @@ fn item_row(item: &Item, id: (SharedString, usize), ctx: &BodyCtx) -> AnyElement
         .flex_1()
         .flex()
         .flex_col()
-        .child(div().child(item.title.clone()))
+        .child(
+            div()
+                .font_weight(theme::WEIGHT_BOLD)
+                .child(item.title.clone()),
+        )
         .children(item.subtitle.clone().map(|subtitle| {
             div()
-                .text_size(px(theme::SMALL_TEXT_SIZE))
+                .text_size(px(theme::SUBTITLE_TEXT_SIZE))
                 .text_color(theme::muted())
                 .child(subtitle)
         }));
@@ -145,9 +146,10 @@ fn item_row(item: &Item, id: (SharedString, usize), ctx: &BodyCtx) -> AnyElement
         .flex_row()
         .items_center()
         .gap_2()
-        .px_2()
-        .py_1()
-        .rounded_md()
+        .px(px(theme::ITEM_PAD_X))
+        .py(px(theme::ITEM_PAD_Y))
+        .rounded(px(theme::RADIUS_CARD))
+        .bg(theme::list_row())
         .child(text)
         .children(item.badge.clone().map(badge));
     if item.url.is_none() && item.action.is_none() {
@@ -157,7 +159,7 @@ fn item_row(item: &Item, id: (SharedString, usize), ctx: &BodyCtx) -> AnyElement
     let action = item.action.clone();
     let send = ctx.sender();
     row.cursor_pointer()
-        .hover(|style| style.bg(theme::title_bar()))
+        .hover(|style| style.bg(theme::hover()))
         .on_click(move |_, _, cx| {
             if let Some(url) = &url {
                 open_link(url, cx);
@@ -171,11 +173,13 @@ fn item_row(item: &Item, id: (SharedString, usize), ctx: &BodyCtx) -> AnyElement
 
 fn badge(text: String) -> impl IntoElement {
     div()
-        .px_2()
-        .rounded_md()
-        .bg(theme::code_background())
-        .text_size(px(theme::SMALL_TEXT_SIZE))
-        .text_color(theme::accent())
+        .px(px(8.0))
+        .py(px(1.0))
+        .rounded(px(theme::RADIUS_CHIP))
+        .bg(theme::chip())
+        .text_size(px(theme::META_TEXT_SIZE))
+        .font_weight(theme::WEIGHT_SEMIBOLD)
+        .text_color(theme::text())
         .child(text)
 }
 
@@ -193,13 +197,14 @@ fn form_view(ix: usize, form: &FormSpec, ctx: &BodyCtx) -> AnyElement {
                 .flex()
                 .flex_col()
                 .gap_1()
+                .child(section_label(name))
                 .child(
                     div()
-                        .text_size(px(theme::SMALL_TEXT_SIZE))
-                        .text_color(theme::muted())
-                        .child(name.clone()),
+                        .h(px(theme::TEXT_SIZE * 2.4))
+                        .rounded(px(theme::RADIUS_CONTROL))
+                        .bg(theme::input_background())
+                        .child(editor.clone()),
                 )
-                .child(div().h(px(theme::TEXT_SIZE * 2.2)).child(editor.clone()))
         })
         .collect();
     let send = ctx.sender();

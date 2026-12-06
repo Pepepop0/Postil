@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use gpui::{
-    Context, EventEmitter, FocusHandle, Focusable, HighlightStyle, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement, Render, StatefulInteractiveElement, Styled,
-    StyledText, Subscription, Task, Window, div, px,
+    AnyElement, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, StatefulInteractiveElement,
+    Styled, StyledText, Subscription, Task, Window, canvas, div, fill, px, size,
 };
 
 use super::buffer::TextBuffer;
@@ -162,49 +162,46 @@ impl TextEditor {
     }
 }
 
-fn plain_line(line: &str) -> StyledText {
+fn text_line(line: &str) -> StyledText {
     // An empty line still needs a glyph to get a height.
-    StyledText::new(if line.is_empty() {
-        " ".to_string()
-    } else {
-        line.to_string()
-    })
+    StyledText::new(if line.is_empty() { " " } else { line }.to_string())
 }
 
-/// The caret is the character at `at` (or a trailing blank at the end of the line) highlighted.
-fn caret_line(line: &str, at: usize) -> StyledText {
-    let width = line[at..].chars().next().map_or(0, char::len_utf8);
-    let mut shown = line.to_string();
-    if width == 0 {
-        shown.push(' ');
-    }
-    StyledText::new(shown).with_highlights([(at..at + width.max(1), caret_style())])
-}
-
-fn caret_style() -> HighlightStyle {
-    HighlightStyle {
-        color: Some(theme::background().into()),
-        background_color: Some(theme::caret().into()),
-        ..Default::default()
-    }
+/// A line with a 2px caret bar drawn over it at byte offset `at`.
+fn caret_line(line: &str, at: usize) -> impl IntoElement {
+    let text = text_line(line);
+    let layout = text.layout().clone();
+    let overlay = canvas(
+        |_, _, _| (),
+        move |_, (), window, _| {
+            let Some(origin) = layout.position_for_index(at) else {
+                return;
+            };
+            let bar = size(px(theme::CARET_WIDTH), layout.line_height());
+            window.paint_quad(fill(Bounds::new(origin, bar), theme::caret()));
+        },
+    )
+    .absolute()
+    .size_full();
+    div().relative().w_full().child(text).child(overlay)
 }
 
 impl Render for TextEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus.is_focused(window);
-        let border = if focused {
-            theme::accent()
+        let ring = if focused {
+            theme::accent_ring()
         } else {
-            theme::border()
+            gpui::transparent_black().into()
         };
         let caret = focused.then(|| self.buffer.cursor());
-        let lines: Vec<StyledText> = self
+        let lines: Vec<AnyElement> = self
             .buffer
             .lines()
             .map(
                 |(start, line)| match caret.filter(|c| (start..=start + line.len()).contains(c)) {
-                    Some(cursor) => caret_line(line, cursor - start),
-                    None => plain_line(line),
+                    Some(cursor) => caret_line(line, cursor - start).into_any_element(),
+                    None => div().w_full().child(text_line(line)).into_any_element(),
                 },
             )
             .collect();
@@ -218,16 +215,15 @@ impl Render for TextEditor {
                 cx.listener(|editor, _, window, _| window.focus(&editor.focus)),
             )
             .size_full()
-            .min_h(px(theme::TEXT_SIZE * 1.6))
+            .min_h(px(theme::EDITOR_TEXT_SIZE * 1.6))
             .overflow_y_scroll()
-            .px_2()
+            .px_1()
             .py_1()
-            .bg(theme::input_background())
             .border_1()
-            .border_color(border)
-            .rounded_md()
-            .text_size(px(theme::TEXT_SIZE))
+            .border_color(ring)
+            .rounded(px(theme::RADIUS_CONTROL))
+            .text_size(px(theme::EDITOR_TEXT_SIZE))
             .text_color(theme::text())
-            .children(lines.into_iter().map(|line| div().w_full().child(line)))
+            .children(lines)
     }
 }
