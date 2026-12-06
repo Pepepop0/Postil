@@ -1,7 +1,7 @@
 use std::io;
 use std::process::ExitCode;
 
-use postil_app::secret_cli::{self, Invocation};
+use postil_app::secret_cli::{self, Invocation, SecretTarget};
 use postil_host::ports::KeyringSecrets;
 
 fn main() -> ExitCode {
@@ -16,7 +16,10 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         Invocation::SecretSet { extension, name } => {
-            let target = (extension.as_str(), name.as_str());
+            let target = SecretTarget {
+                extension: &extension,
+                name: &name,
+            };
             match secret_cli::set_secret(&KeyringSecrets, target, io::stdin()) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(message) => {

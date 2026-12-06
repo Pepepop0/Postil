@@ -7,7 +7,7 @@ use gpui::{
 use postil_host::Command;
 
 use super::card::CardState;
-use super::hub::Hub;
+use super::hub::{DragStart, Hub};
 use crate::grid::{DragKind, PixelRect};
 use crate::render::{BodyCtx, button, render_buttons, render_components};
 use crate::theme;
@@ -62,7 +62,14 @@ impl Hub {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |hub, event: &MouseDownEvent, _, cx| {
-                    hub.begin_drag((&id, DragKind::Move), event.position, cx)
+                    hub.begin_drag(
+                        DragStart {
+                            id: &id,
+                            kind: DragKind::Move,
+                            origin: event.position,
+                        },
+                        cx,
+                    )
                 }),
             )
             .child(card.display_title().to_string())
@@ -81,7 +88,14 @@ impl Hub {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |hub, event: &MouseDownEvent, _, cx| {
-                    hub.begin_drag((&id, DragKind::Resize), event.position, cx)
+                    hub.begin_drag(
+                        DragStart {
+                            id: &id,
+                            kind: DragKind::Resize,
+                            origin: event.position,
+                        },
+                        cx,
+                    )
                 }),
             )
     }
@@ -95,7 +109,7 @@ impl Hub {
 fn body(card: &CardState) -> impl IntoElement {
     let ctx = BodyCtx {
         scope: &card.id,
-        worker: card.worker.clone(),
+        sink: card.sink.clone(),
         widgets: &card.widgets,
     };
     let mut content = Vec::new();
@@ -126,13 +140,13 @@ fn error_banner(card: &CardState, message: &str) -> AnyElement {
         .flex_col()
         .gap_2()
         .child(div().text_color(theme::danger()).child(message.to_string()));
-    let Some(worker) = card.worker.clone() else {
+    let Some(sink) = card.sink.clone() else {
         return banner.into_any_element();
     };
     let reload = button(
         element_id("reload", &card.id),
         "Recarregar",
-        move |_, _, _| worker.send(Command::Reload),
+        move |_, _, _| sink.send(Command::Reload),
     );
     banner.child(div().flex().child(reload)).into_any_element()
 }

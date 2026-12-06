@@ -1,6 +1,6 @@
 //! Pure Jira logic: request URL building and response mapping.
 
-use postil_sdk::{Button, Card, Component, Item, Metric};
+use postil_sdk::{Button, Card, Component, Item, Metric, percent_encode};
 use serde::Deserialize;
 
 pub const DEFAULT_JQL: &str =
@@ -8,23 +8,9 @@ pub const DEFAULT_JQL: &str =
 
 const MAX_RESULTS: u32 = 20;
 
-/// Percent-encodes everything except RFC 3986 unreserved characters.
-pub fn encode_component(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                out.push(char::from(byte));
-            }
-            _ => out.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    out
-}
-
 pub fn search_url(base_url: &str, jql: &str) -> String {
     let base = base_url.trim_end_matches('/');
-    let jql = encode_component(jql);
+    let jql = percent_encode(jql);
     format!("{base}/rest/api/3/search/jql?jql={jql}&fields=summary,status&maxResults={MAX_RESULTS}")
 }
 

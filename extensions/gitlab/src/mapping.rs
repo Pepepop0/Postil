@@ -1,6 +1,6 @@
 //! Pure GitLab logic: request URL building and response mapping.
 
-use postil_sdk::{Button, Card, Component, Item};
+use postil_sdk::{Button, Card, Component, Item, percent_encode};
 use serde::Deserialize;
 
 const PER_PAGE: u32 = 20;
@@ -19,6 +19,7 @@ pub fn assigned_merge_requests_url(base_url: &str) -> String {
 }
 
 pub fn review_merge_requests_url(base_url: &str, username: &str) -> String {
+    let username = percent_encode(username);
     let query = format!("scope=all&state=opened&reviewer_username={username}&per_page={PER_PAGE}");
     api(base_url, &format!("merge_requests?{query}"))
 }
@@ -26,6 +27,11 @@ pub fn review_merge_requests_url(base_url: &str, username: &str) -> String {
 pub fn issues_url(base_url: &str) -> String {
     let query = format!("scope=assigned_to_me&state=opened&per_page={PER_PAGE}");
     api(base_url, &format!("issues?{query}"))
+}
+
+/// Prefixes an error with the name of the request that produced it.
+pub fn label_error(request: &str, error: String) -> String {
+    format!("{request}: {error}")
 }
 
 /// Maps a non-2xx status to a short readable error.

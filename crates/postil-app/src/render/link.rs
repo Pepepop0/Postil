@@ -9,7 +9,6 @@ pub fn openable(raw: &str) -> Option<Url> {
     matches!(url.scheme(), "http" | "https").then_some(url)
 }
 
-/// Opens `raw` in the default browser when it is an http(s) URL; ignores anything else.
 pub fn open_link(raw: &str, cx: &App) {
     if let Some(url) = openable(raw) {
         cx.open_url(url.as_str());

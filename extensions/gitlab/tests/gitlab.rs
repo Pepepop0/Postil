@@ -56,3 +56,17 @@ fn builds_documented_query_urls() {
     );
     assert_eq!(user_url(base), "https://gitlab.example.com/api/v4/user");
 }
+
+#[test]
+fn encodes_reviewer_username_in_query() {
+    let url = review_merge_requests_url("https://gitlab.example.com", "a b&c=d");
+    assert!(url.contains("reviewer_username=a%20b%26c%3Dd&per_page=20"));
+}
+
+#[test]
+fn failed_request_error_names_the_request() {
+    assert_eq!(
+        label_error("merge requests", "401: token rejected".to_owned()),
+        "merge requests: 401: token rejected"
+    );
+}

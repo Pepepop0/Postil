@@ -31,11 +31,16 @@ pub fn parse(args: &[String]) -> Invocation {
     }
 }
 
+pub struct SecretTarget<'a> {
+    pub extension: &'a str,
+    pub name: &'a str,
+}
+
 /// Reads the secret from `input` (one trailing newline removed) and stores it.
 /// Neither the value nor any prefix of it ever appears in an error.
 pub fn set_secret(
     store: &dyn SecretStore,
-    target: (&str, &str),
+    target: SecretTarget,
     mut input: impl Read,
 ) -> Result<(), String> {
     let mut value = String::new();
@@ -46,7 +51,7 @@ pub fn set_secret(
     if value.is_empty() {
         return Err("empty secret".to_string());
     }
-    store.set(target.0, target.1, value)
+    store.set(target.extension, target.name, value)
 }
 
 fn strip_newline(value: &str) -> &str {

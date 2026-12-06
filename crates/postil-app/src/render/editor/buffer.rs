@@ -25,14 +25,12 @@ impl TextBuffer {
         self.cursor
     }
 
-    /// Replaces the whole text and puts the cursor at the end.
     pub fn set_text(&mut self, text: &str) {
         self.text = text.to_string();
         self.cursor = self.text.len();
         self.preferred_column = None;
     }
 
-    /// Lines with the byte offset where each one starts.
     pub fn lines(&self) -> impl Iterator<Item = (usize, &str)> {
         let mut start = 0;
         self.text.split('\n').map(move |line| {
@@ -124,7 +122,6 @@ impl TextBuffer {
         *self.preferred_column.get_or_insert(current)
     }
 
-    /// Offset of `column` chars into the line starting at `line_start`, stopping at the line end.
     fn offset_at(&self, line_start: usize, column: usize) -> usize {
         let line = &self.text[line_start..self.line_end(line_start)];
         let within = line

@@ -101,6 +101,10 @@ impl Runner {
 
     fn dispatch(&mut self, event: Event) {
         let Some(instance) = self.instance.as_mut() else {
+            // Keep the trap message visible: periodic refreshes must not overwrite it.
+            if event == Event::Refresh {
+                return;
+            }
             return self.publish(Err("extension stopped; reload it".to_owned()));
         };
         let result = instance.update(event);

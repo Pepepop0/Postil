@@ -30,3 +30,17 @@ pub fn text_card(title: &str, text: impl Into<String>) -> Card {
         buttons: Vec::new(),
     }
 }
+
+/// Percent-encodes everything except RFC 3986 unreserved characters (for URL query values).
+pub fn percent_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(char::from(byte));
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}

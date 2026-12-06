@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use postil_app::secret_cli::{Invocation, parse, set_secret};
+use postil_app::secret_cli::{Invocation, SecretTarget, parse, set_secret};
 use postil_host::ports::SecretStore;
 
 #[derive(Default)]
@@ -16,6 +16,13 @@ impl SecretStore for Recorder {
             .unwrap()
             .push((extension.into(), name.into(), value.into()));
         Ok(())
+    }
+}
+
+fn target(name: &str) -> SecretTarget<'_> {
+    SecretTarget {
+        extension: "ext",
+        name,
     }
 }
 
@@ -47,8 +54,8 @@ fn parses_secret_set_and_rejects_bad_arity() {
 #[test]
 fn stores_stdin_without_one_trailing_newline() {
     let store = Recorder::default();
-    set_secret(&store, ("ext", "token"), "me@x.org:abc\n\n".as_bytes()).unwrap();
-    set_secret(&store, ("ext", "other"), "plain\r\n".as_bytes()).unwrap();
+    set_secret(&store, target("token"), "me@x.org:abc\n\n".as_bytes()).unwrap();
+    set_secret(&store, target("other"), "plain\r\n".as_bytes()).unwrap();
 
     let saved = store.0.lock().unwrap();
     assert_eq!(saved[0].2, "me@x.org:abc\n");
@@ -58,6 +65,6 @@ fn stores_stdin_without_one_trailing_newline() {
 #[test]
 fn empty_stdin_is_an_error() {
     let store = Recorder::default();
-    assert!(set_secret(&store, ("ext", "token"), "\n".as_bytes()).is_err());
+    assert!(set_secret(&store, target("token"), "\n".as_bytes()).is_err());
     assert!(store.0.lock().unwrap().is_empty());
 }

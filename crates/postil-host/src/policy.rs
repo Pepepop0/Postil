@@ -7,7 +7,13 @@ use url::Url;
 use crate::manifest::{AuthScheme, HttpRule};
 
 const HTTPS_PORT: u16 = 443;
-const FORBIDDEN_GUEST_HEADERS: [&str; 3] = ["authorization", "proxy-authorization", "cookie"];
+const ALLOWED_GUEST_HEADERS: [&str; 5] = [
+    "accept",
+    "accept-language",
+    "content-type",
+    "if-none-match",
+    "user-agent",
+];
 
 #[derive(Debug, Clone)]
 pub struct ResolvedRule {
@@ -76,20 +82,16 @@ fn resolve_rule(rule: &HttpRule, config: &[(String, String)]) -> Option<Resolved
 }
 
 impl ResolvedRule {
-    /// Rejects guest headers that could smuggle credentials past the host.
+    /// Guests may only send benign content-negotiation headers; routing and framing
+    /// headers (Host, Content-Length, ...) and credentials stay under host control.
     pub fn check_guest_header(&self, name: &str) -> Result<(), String> {
-        let own = match &self.auth {
-            Some(AuthScheme::Header(header)) => Some(header.as_str()),
-            _ => None,
-        };
-        let forbidden = FORBIDDEN_GUEST_HEADERS
+        if ALLOWED_GUEST_HEADERS
             .iter()
-            .any(|h| name.eq_ignore_ascii_case(h))
-            || own.is_some_and(|h| name.eq_ignore_ascii_case(h));
-        if forbidden {
-            return Err(format!("header '{name}' is managed by the host"));
+            .any(|allowed| name.eq_ignore_ascii_case(allowed))
+        {
+            return Ok(());
         }
-        Ok(())
+        Err(format!("header '{name}' is not allowed"))
     }
 
     /// Builds the authentication header for a secret value.
@@ -138,6 +140,26 @@ mod tests {
                 .authorize("https://user:pw@git.example.com:8443/")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn guest_headers_are_allowlisted() {
+        let policy = policy();
+        let (_, rule) = policy.authorize("https://git.example.com:8443/").unwrap();
+        for ok in ["Accept", "accept-language", "User-Agent"] {
+            assert!(rule.check_guest_header(ok).is_ok(), "{ok}");
+        }
+        let bad = [
+            "Host",
+            "Authorization",
+            "Cookie",
+            "Content-Length",
+            "Transfer-Encoding",
+            "X-HTTP-Method-Override",
+        ];
+        for name in bad {
+            assert!(rule.check_guest_header(name).is_err(), "{name}");
+        }
     }
 
     #[test]

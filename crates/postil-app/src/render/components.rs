@@ -7,34 +7,37 @@ use gpui::{
     AnyElement, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
-use postil_host::{
-    Button, Command, Component, Event, Field, FormSpec, Item, MarkdownDoc, Metric, Worker,
-};
+use postil_host::{Button, Command, Component, Event, Field, FormSpec, Item, MarkdownDoc, Metric};
 
 use super::button::button;
 use super::editor::TextEditor;
 use super::link::open_link;
 use super::markdown_view::markdown_view;
+use super::sink::CommandSink;
 use crate::theme;
 
-/// Editors of a card, keyed by (component index, field index; 0 for markdown).
-pub type Widgets = HashMap<(usize, usize), Entity<TextEditor>>;
+#[derive(Default)]
+pub struct Widgets {
+    /// Editable markdown, by component index: their edits are reported to the extension.
+    pub documents: HashMap<usize, Entity<TextEditor>>,
+    /// Form inputs, by (component index, field index): read only when the form is submitted.
+    pub fields: HashMap<(usize, usize), Entity<TextEditor>>,
+}
 
 pub struct BodyCtx<'a> {
     /// Unique per card; prefix of every element id.
     pub scope: &'a str,
     /// `None` for cards without a running extension.
-    pub worker: Option<Rc<Worker>>,
+    pub sink: Option<Rc<dyn CommandSink>>,
     pub widgets: &'a Widgets,
 }
 
 impl BodyCtx<'_> {
-    /// Sends an event to the card's extension; does nothing for cards without one.
     fn sender(&self) -> impl Fn(Event) + 'static {
-        let worker = self.worker.clone();
+        let sink = self.sink.clone();
         move |event| {
-            if let Some(worker) = &worker {
-                worker.send(Command::Event(event));
+            if let Some(sink) = &sink {
+                sink.send(Command::Event(event));
             }
         }
     }
@@ -99,7 +102,7 @@ fn markdown_component(ix: usize, doc: &MarkdownDoc, ctx: &BodyCtx) -> AnyElement
     if !doc.editable {
         return markdown_view(&doc.source, &ctx.scoped(ix));
     }
-    let Some(editor) = ctx.widgets.get(&(ix, 0)) else {
+    let Some(editor) = ctx.widgets.documents.get(&ix) else {
         return text_view(&doc.source);
     };
     div()
@@ -181,7 +184,7 @@ fn form_view(ix: usize, form: &FormSpec, ctx: &BodyCtx) -> AnyElement {
         .fields
         .iter()
         .enumerate()
-        .filter_map(|(f, name)| Some((name.clone(), ctx.widgets.get(&(ix, f))?.clone())))
+        .filter_map(|(f, name)| Some((name.clone(), ctx.widgets.fields.get(&(ix, f))?.clone())))
         .collect();
     let rows: Vec<_> = inputs
         .iter()

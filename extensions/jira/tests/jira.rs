@@ -1,5 +1,5 @@
-use jira::mapping::{DEFAULT_JQL, card, encode_component, search_url};
-use postil_sdk::Component;
+use jira::mapping::{DEFAULT_JQL, card, search_url};
+use postil_sdk::{Component, percent_encode};
 
 const FIXTURE: &[u8] = include_bytes!("fixtures/search.json");
 
@@ -41,7 +41,7 @@ fn invalid_json_is_an_error() {
 
 #[test]
 fn encodes_jql_in_search_url() {
-    assert_eq!(encode_component("a b=\"c\"&d"), "a%20b%3D%22c%22%26d");
+    assert_eq!(percent_encode("a b=\"c\"&d"), "a%20b%3D%22c%22%26d");
     let url = search_url("https://demo.example.net/", DEFAULT_JQL);
     assert!(url.starts_with("https://demo.example.net/rest/api/3/search/jql?jql=assignee%20%3D%20currentUser%28%29%20AND"));
     assert!(url.ends_with("&fields=summary,status&maxResults=20"));

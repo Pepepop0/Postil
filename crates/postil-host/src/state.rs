@@ -1,8 +1,10 @@
 //! Per-instance host state: implements the WIT `host` imports behind capability checks.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use url::Url;
+use wasmtime::StoreLimits;
 use wasmtime::component::ResourceTable;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
@@ -20,6 +22,37 @@ pub struct Ports {
     pub opener: Arc<dyn UrlOpener>,
 }
 
+/// Tracks how long the guest itself has been running in the current call.
+/// Time spent inside host functions (network, disk) is excluded from the budget.
+pub struct CallClock {
+    budget: Duration,
+    started: Instant,
+    host_time: Duration,
+}
+
+impl CallClock {
+    pub fn new(budget: Duration) -> Self {
+        Self {
+            budget,
+            started: Instant::now(),
+            host_time: Duration::ZERO,
+        }
+    }
+
+    pub fn restart(&mut self) {
+        self.started = Instant::now();
+        self.host_time = Duration::ZERO;
+    }
+
+    pub fn guest_time(&self) -> Duration {
+        self.started.elapsed().saturating_sub(self.host_time)
+    }
+
+    pub fn budget(&self) -> Duration {
+        self.budget
+    }
+}
+
 pub struct HostState {
     pub(crate) extension: String,
     pub(crate) capabilities: Vec<Capability>,
@@ -28,6 +61,8 @@ pub struct HostState {
     pub(crate) ports: Ports,
     pub(crate) wasi: WasiCtx,
     pub(crate) table: ResourceTable,
+    pub(crate) clock: CallClock,
+    pub(crate) limits: StoreLimits,
 }
 
 impl WasiView for HostState {
@@ -40,6 +75,13 @@ impl WasiView for HostState {
 }
 
 impl HostState {
+    fn timed<T>(&mut self, call: impl FnOnce(&Self) -> T) -> T {
+        let started = Instant::now();
+        let result = call(self);
+        self.clock.host_time += started.elapsed();
+        result
+    }
+
     fn require(&self, capability: Capability) -> Result<(), String> {
         if self.capabilities.contains(&capability) {
             return Ok(());
@@ -82,25 +124,31 @@ impl crate::bindings::postil::ext::types::Host for HostState {}
 
 impl host::Host for HostState {
     fn http_get(&mut self, url: String, headers: Vec<Field>) -> Result<host::HttpResponse, String> {
-        self.fetch(&url, headers)
+        self.timed(|state| state.fetch(&url, headers))
     }
 
     fn storage_read(&mut self, name: String) -> Result<Option<Vec<u8>>, String> {
-        self.require(Capability::Storage)?;
-        self.storage.read(&name)
+        self.timed(|state| {
+            state.require(Capability::Storage)?;
+            state.storage.read(&name)
+        })
     }
 
     fn storage_write(&mut self, name: String, data: Vec<u8>) -> Result<(), String> {
-        self.require(Capability::Storage)?;
-        self.storage.write(&name, &data)
+        self.timed(|state| {
+            state.require(Capability::Storage)?;
+            state.storage.write(&name, &data)
+        })
     }
 
     fn open_url(&mut self, url: String) -> Result<(), String> {
-        self.require(Capability::OpenUrl)?;
-        let url = Url::parse(&url).map_err(|e| format!("invalid url: {e}"))?;
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err(format!("scheme '{}' is not allowed", url.scheme()));
-        }
-        self.ports.opener.open(&url)
+        self.timed(|state| {
+            state.require(Capability::OpenUrl)?;
+            let url = Url::parse(&url).map_err(|e| format!("invalid url: {e}"))?;
+            if !matches!(url.scheme(), "http" | "https") {
+                return Err(format!("scheme '{}' is not allowed", url.scheme()));
+            }
+            state.ports.opener.open(&url)
+        })
     }
 }

@@ -4,13 +4,13 @@ use std::rc::Rc;
 
 use postil_host::{Card, LoadError, Update, Worker};
 
-use crate::render::Widgets;
+use crate::render::{CommandSink, Widgets};
 
 pub struct CardState {
     pub id: String,
     pub title: String,
     /// `None` when the extension failed to load: there is nothing to reload.
-    pub worker: Option<Rc<Worker>>,
+    pub sink: Option<Rc<dyn CommandSink>>,
     pub last_good: Option<Card>,
     pub error: Option<String>,
     pub widgets: Widgets,
@@ -18,13 +18,18 @@ pub struct CardState {
 
 impl CardState {
     pub fn running(worker: Worker) -> Self {
+        let (id, title) = (worker.id.clone(), worker.title.clone());
+        Self::with_sink(&id, &title, Rc::new(worker))
+    }
+
+    pub fn with_sink(id: &str, title: &str, sink: Rc<dyn CommandSink>) -> Self {
         Self {
-            id: worker.id.clone(),
-            title: worker.title.clone(),
-            worker: Some(Rc::new(worker)),
+            id: id.to_string(),
+            title: title.to_string(),
+            sink: Some(sink),
             last_good: None,
             error: None,
-            widgets: Widgets::new(),
+            widgets: Widgets::default(),
         }
     }
 
@@ -32,10 +37,10 @@ impl CardState {
         Self {
             title: error.id.clone(),
             id: error.id,
-            worker: None,
+            sink: None,
             last_good: None,
             error: Some(error.message),
-            widgets: Widgets::new(),
+            widgets: Widgets::default(),
         }
     }
 

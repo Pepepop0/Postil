@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::link::open_link;
-use super::markdown::{Block, SpanStyle, TextBlock, TextKind, parse};
+use super::markdown::{Block, Span, TextBlock, TextKind, parse};
 use crate::theme;
 
 /// `scope` makes the element ids unique per markdown component.
@@ -78,12 +78,7 @@ fn styled_text(block: TextBlock, id: ElementId) -> InteractiveText {
     let highlights: Vec<_> = block
         .spans
         .iter()
-        .map(|span| {
-            (
-                span.range.clone(),
-                highlight(span.style, span.link.is_some()),
-            )
-        })
+        .map(|span| (span.range.clone(), highlight(span)))
         .collect();
     let links: Vec<_> = block
         .spans
@@ -95,7 +90,8 @@ fn styled_text(block: TextBlock, id: ElementId) -> InteractiveText {
         .on_click(ranges, move |ix, _, cx| open_link(&links[ix].1, cx))
 }
 
-fn highlight(style: SpanStyle, linked: bool) -> HighlightStyle {
+fn highlight(span: &Span) -> HighlightStyle {
+    let (style, linked) = (span.style, span.link.is_some());
     HighlightStyle {
         font_weight: style.bold.then_some(FontWeight::BOLD),
         font_style: style.italic.then_some(FontStyle::Italic),

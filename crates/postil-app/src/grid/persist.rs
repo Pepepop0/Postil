@@ -45,27 +45,45 @@ impl Placement {
     }
 }
 
-/// Reads the layout. A missing file gives the default; a corrupt one is moved to
-/// `<name>.bak` and the default is returned. Err only when the file cannot be read or moved.
-pub fn load_layout(path: &Path) -> Result<Layout, String> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Layout::default()),
-        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
-    };
-    match toml::from_str(&text) {
-        Ok(layout) => Ok(layout),
-        Err(_) => {
-            let mut backup = OsString::from(path.as_os_str());
-            backup.push(".bak");
-            fs::rename(path, &backup)
-                .map_err(|e| format!("cannot move corrupt {}: {e}", path.display()))?;
-            Ok(Layout::default())
-        }
-    }
+/// A layout plus the message to show the user when the file had to be discarded.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LoadedLayout {
+    pub layout: Layout,
+    pub notice: Option<String>,
 }
 
-/// Writes the layout atomically (temp file + rename).
+/// A missing file gives the default; a corrupt one is moved to `<name>.bak` and the default is
+/// returned with a notice carrying the parse error. Err only when the file cannot be read or moved.
+pub fn load_layout(path: &Path) -> Result<LoadedLayout, String> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(LoadedLayout::default()),
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
+    };
+    let parse_error = match toml::from_str(&text) {
+        Ok(layout) => {
+            return Ok(LoadedLayout {
+                layout,
+                notice: None,
+            });
+        }
+        Err(e) => e,
+    };
+    let mut backup = OsString::from(path.as_os_str());
+    backup.push(".bak");
+    fs::rename(path, &backup)
+        .map_err(|e| format!("cannot move corrupt {}: {e}", path.display()))?;
+    Ok(LoadedLayout {
+        layout: Layout::default(),
+        notice: Some(format!(
+            "{} is invalid and was moved to {}; using the default layout.\n{parse_error}",
+            path.display(),
+            Path::new(&backup).display()
+        )),
+    })
+}
+
+/// Atomic: temp file + rename.
 pub fn save_layout(path: &Path, layout: &Layout) -> Result<(), String> {
     let text = toml::to_string_pretty(layout).map_err(|e| format!("cannot encode layout: {e}"))?;
     if let Some(dir) = path.parent() {

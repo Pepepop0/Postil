@@ -26,6 +26,11 @@ pub enum EditorEvent {
     Changed(String),
 }
 
+pub struct EditorInit<'a> {
+    pub text: &'a str,
+    pub mode: EditorMode,
+}
+
 pub struct TextEditor {
     focus: FocusHandle,
     buffer: TextBuffer,
@@ -45,7 +50,7 @@ impl Focusable for TextEditor {
 }
 
 impl TextEditor {
-    pub fn new(text: &str, mode: EditorMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(init: EditorInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         let blur = cx.on_blur(&focus, window, |editor, _, cx| {
             editor.debounce = None;
@@ -53,8 +58,8 @@ impl TextEditor {
         });
         Self {
             focus,
-            buffer: TextBuffer::new(text),
-            mode,
+            buffer: TextBuffer::new(init.text),
+            mode: init.mode,
             dirty: false,
             debounce: None,
             _blur: blur,
@@ -69,8 +74,7 @@ impl TextEditor {
         self.buffer.cursor()
     }
 
-    /// Adopts text coming from the extension, unless the user is editing: the editor
-    /// is the source of truth while it has focus or unreported edits.
+    /// The editor is the source of truth while it has focus or unreported edits.
     pub fn sync_external(&mut self, text: &str, window: &Window, cx: &mut Context<Self>) {
         let editing = self.dirty || self.focus.is_focused(window);
         if editing || self.buffer.text() == text {
@@ -81,11 +85,19 @@ impl TextEditor {
     }
 
     fn flush(&mut self, cx: &mut Context<Self>) {
-        if !self.dirty {
-            return;
+        if let Some(text) = self.take_unsent() {
+            cx.emit(EditorEvent::Changed(text));
         }
-        self.dirty = false;
-        cx.emit(EditorEvent::Changed(self.buffer.text().to_string()));
+    }
+
+    /// The full text when edits were not reported yet, marking them as reported. For callers
+    /// that are about to drop the editor and so cannot rely on `EditorEvent` delivery.
+    pub fn take_unsent(&mut self) -> Option<String> {
+        if !std::mem::take(&mut self.dirty) {
+            return None;
+        }
+        self.debounce = None;
+        Some(self.buffer.text().to_string())
     }
 
     fn schedule_flush(&mut self, cx: &mut Context<Self>) {
@@ -148,25 +160,25 @@ impl TextEditor {
             (false, _) => self.type_text(key.key_char.as_deref(), cx),
         }
     }
+}
 
-    /// One document line, with the caret drawn as a highlighted cell when focused.
-    fn line(&self, start: usize, line: &str, focused: bool) -> StyledText {
-        let cursor = self.buffer.cursor();
-        let on_this_line = focused && cursor >= start && cursor <= start + line.len();
-        let mut shown = line.to_string();
-        let mut highlights = Vec::new();
-        if on_this_line {
-            let at = cursor - start;
-            let width = line[at..].chars().next().map_or(0, char::len_utf8);
-            if width == 0 {
-                shown.push(' ');
-            }
-            highlights.push((at..at + width.max(1), caret_style()));
-        } else if shown.is_empty() {
-            shown.push(' ');
-        }
-        StyledText::new(shown).with_highlights(highlights)
+fn plain_line(line: &str) -> StyledText {
+    // An empty line still needs a glyph to get a height.
+    StyledText::new(if line.is_empty() {
+        " ".to_string()
+    } else {
+        line.to_string()
+    })
+}
+
+/// The caret is the character at `at` (or a trailing blank at the end of the line) highlighted.
+fn caret_line(line: &str, at: usize) -> StyledText {
+    let width = line[at..].chars().next().map_or(0, char::len_utf8);
+    let mut shown = line.to_string();
+    if width == 0 {
+        shown.push(' ');
     }
+    StyledText::new(shown).with_highlights([(at..at + width.max(1), caret_style())])
 }
 
 fn caret_style() -> HighlightStyle {
@@ -185,10 +197,16 @@ impl Render for TextEditor {
         } else {
             theme::border()
         };
+        let caret = focused.then(|| self.buffer.cursor());
         let lines: Vec<StyledText> = self
             .buffer
             .lines()
-            .map(|(start, line)| self.line(start, line, focused))
+            .map(
+                |(start, line)| match caret.filter(|c| (start..=start + line.len()).contains(c)) {
+                    Some(cursor) => caret_line(line, cursor - start),
+                    None => plain_line(line),
+                },
+            )
             .collect();
         div()
             .id(("text-editor", cx.entity_id()))

@@ -4,13 +4,16 @@ use std::time::Duration;
 
 use gpui::{ClipboardItem, Entity, TestAppContext, VisualContext, VisualTestContext};
 use postil_app::render::markdown::{Block, TextKind, parse};
-use postil_app::render::{DEBOUNCE, EditorEvent, EditorMode, TextBuffer, TextEditor, openable};
+use postil_app::render::{
+    DEBOUNCE, EditorEvent, EditorInit, EditorMode, TextBuffer, TextEditor, openable,
+};
 
 fn editor_window(
     cx: &mut TestAppContext,
     mode: EditorMode,
 ) -> (Entity<TextEditor>, &mut VisualTestContext) {
-    let (editor, cx) = cx.add_window_view(|window, cx| TextEditor::new("", mode, window, cx));
+    let (editor, cx) =
+        cx.add_window_view(|window, cx| TextEditor::new(EditorInit { text: "", mode }, window, cx));
     // Focus-change listeners (blur) only fire while the window is active.
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();

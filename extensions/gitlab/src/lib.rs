@@ -20,26 +20,33 @@ fn base_url() -> Result<String, String> {
     })
 }
 
-fn get(url: &str) -> Result<Vec<u8>, String> {
-    let response = host::http_get(url, &[])?;
-    mapping::check_status(response.status)?;
+fn get(name: &str, url: &str) -> Result<Vec<u8>, String> {
+    let response = host::http_get(url, &[]).map_err(|e| mapping::label_error(name, e))?;
+    mapping::check_status(response.status).map_err(|e| mapping::label_error(name, e))?;
     Ok(response.body)
 }
 
 fn fetch() -> Result<Card, String> {
     let base = base_url()?;
-    let username = mapping::parse_username(&get(&mapping::user_url(&base))?)?;
-    let assigned = get(&mapping::assigned_merge_requests_url(&base))?;
-    let review = get(&mapping::review_merge_requests_url(&base, &username))?;
-    let issues = get(&mapping::issues_url(&base))?;
+    let user = get("user", &mapping::user_url(&base))?;
+    let username = mapping::parse_username(&user).map_err(|e| mapping::label_error("user", e))?;
+    let assigned = get(
+        "merge requests",
+        &mapping::assigned_merge_requests_url(&base),
+    )?;
+    let review_url = mapping::review_merge_requests_url(&base, &username);
+    let review = get("review merge requests", &review_url)?;
+    let issues = get("issues", &mapping::issues_url(&base))?;
+    let parse_mrs = |body: &[u8], badge| {
+        mapping::parse_merge_requests(body, badge)
+            .map_err(|e| mapping::label_error("merge requests", e))
+    };
     let merge_requests = mapping::merge_unique(
-        mapping::parse_merge_requests(&assigned, None)?,
-        mapping::parse_merge_requests(&review, Some("Review"))?,
+        parse_mrs(&assigned, None)?,
+        parse_mrs(&review, Some("Review"))?,
     );
-    Ok(mapping::card(
-        merge_requests,
-        mapping::parse_issues(&issues)?,
-    ))
+    let issues = mapping::parse_issues(&issues).map_err(|e| mapping::label_error("issues", e))?;
+    Ok(mapping::card(merge_requests, issues))
 }
 
 impl Guest for GitLab {

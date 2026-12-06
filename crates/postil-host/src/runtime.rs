@@ -7,20 +7,21 @@ use std::thread;
 use std::time::Duration;
 
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
-use wasmtime::{Config, Engine, Store};
+use wasmtime::{Config, Engine, Store, StoreLimitsBuilder, UpdateDeadline};
 use wasmtime_wasi::WasiCtx;
 
 use crate::bindings::{self, Card, Event, Field};
 use crate::manifest::Manifest;
 use crate::policy::HttpPolicy;
-use crate::state::{HostState, Ports};
+use crate::state::{CallClock, HostState, Ports};
 use crate::storage::Storage;
 
 const EPOCH_TICK: Duration = Duration::from_millis(100);
+const MAX_GUEST_MEMORY: usize = 512 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    /// Upper bound for a single call into an extension.
+    /// Upper bound of guest run time for one call; time inside host functions is not counted.
     pub call_timeout: Duration,
 }
 
@@ -98,11 +99,15 @@ impl Host {
         fs::create_dir_all(root).map_err(|e| format!("cannot create {}: {e}", root.display()))?;
         let entries =
             fs::read_dir(root).map_err(|e| format!("cannot read {}: {e}", root.display()))?;
-        let mut dirs: Vec<PathBuf> = entries
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .filter(|p| p.is_dir())
-            .collect();
+        let mut dirs = Vec::new();
+        for entry in entries {
+            let path = entry
+                .map_err(|e| format!("cannot read {}: {e}", root.display()))?
+                .path();
+            if path.is_dir() {
+                dirs.push(path);
+            }
+        }
         dirs.sort();
         Ok(dirs.iter().map(|dir| self.load(dir)).collect())
     }
@@ -161,8 +166,10 @@ fn spawn_epoch_ticker(shared: Weak<Shared>) {
 
 fn read_config(dir: &Path) -> Result<Vec<Field>, String> {
     let path = dir.join("config.toml");
-    let Ok(text) = fs::read_to_string(&path) else {
-        return Ok(Vec::new());
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("cannot read config.toml: {e}")),
     };
     let table: toml::Table = text
         .parse()
@@ -198,18 +205,28 @@ impl Extension {
             ports: shared.ports.clone(),
             wasi: WasiCtx::builder().build(),
             table: ResourceTable::new(),
+            clock: CallClock::new(shared.limits.call_timeout),
+            limits: StoreLimitsBuilder::new()
+                .memory_size(MAX_GUEST_MEMORY)
+                .build(),
         };
         let mut store = Store::new(&shared.engine, state);
-        let ticks = (shared.limits.call_timeout.as_millis() / EPOCH_TICK.as_millis()).max(1) as u64;
-        store.set_epoch_deadline(ticks);
+        store.limiter(|state| &mut state.limits);
+        store.epoch_deadline_callback(|context| {
+            let clock = &context.data().clock;
+            if clock.guest_time() > clock.budget() {
+                return Err(wasmtime::format_err!(
+                    "call exceeded {:?} of guest time",
+                    clock.budget()
+                ));
+            }
+            Ok(UpdateDeadline::Continue(1))
+        });
+        store.set_epoch_deadline(1);
         let bindings =
             bindings::Extension::instantiate(&mut store, &self.component, &shared.linker)
                 .map_err(|e| format!("cannot instantiate extension: {e:#}"))?;
-        Ok(Instance {
-            store,
-            bindings,
-            ticks,
-        })
+        Ok(Instance { store, bindings })
     }
 
     pub(crate) fn init_event(&self) -> Event {
@@ -220,12 +237,12 @@ impl Extension {
 pub struct Instance {
     store: Store<HostState>,
     bindings: bindings::Extension,
-    ticks: u64,
 }
 
 impl Instance {
     pub fn update(&mut self, event: Event) -> Result<Card, CallError> {
-        self.store.set_epoch_deadline(self.ticks);
+        self.store.data_mut().clock.restart();
+        self.store.set_epoch_deadline(1);
         match self.bindings.call_update(&mut self.store, &event) {
             Ok(Ok(card)) => Ok(card),
             Ok(Err(message)) => Err(CallError::Failed(message)),

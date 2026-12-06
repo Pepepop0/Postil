@@ -4,15 +4,16 @@ mod drag;
 mod persist;
 
 pub use drag::{Drag, DragKind, Metrics, PixelRect};
-pub use persist::{Layout, Placement, load_layout, save_layout};
+pub use persist::{Layout, LoadedLayout, Placement, load_layout, save_layout};
 
 pub const COLUMNS: u32 = 12;
 pub const DEFAULT_W: u32 = 4;
 pub const DEFAULT_H: u32 = 3;
 pub const MIN_W: u32 = 2;
 pub const MIN_H: u32 = 2;
+/// Bounds every row index so hand-edited layouts cannot overflow or stall the placement scan.
+pub const MAX_ROWS: u32 = 1000;
 
-/// A card position and size, in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     pub x: u32,
@@ -23,19 +24,18 @@ pub struct Rect {
 
 impl Rect {
     pub fn overlaps(&self, other: &Rect) -> bool {
-        self.x < other.x + other.w
-            && other.x < self.x + self.w
-            && self.y < other.y + other.h
-            && other.y < self.y + self.h
+        self.x < other.x.saturating_add(other.w)
+            && other.x < self.x.saturating_add(self.w)
+            && self.y < other.y.saturating_add(other.h)
+            && other.y < self.y.saturating_add(self.h)
     }
 
-    /// Forces the size above the minimum and the whole card inside the columns.
     pub fn clamped(self) -> Rect {
         let w = self.w.clamp(MIN_W, COLUMNS);
-        let h = self.h.max(MIN_H);
+        let h = self.h.clamp(MIN_H, MAX_ROWS);
         Rect {
             x: self.x.min(COLUMNS - w),
-            y: self.y,
+            y: self.y.min(MAX_ROWS - h),
             w,
             h,
         }
@@ -87,41 +87,28 @@ impl Grid {
     }
 
     /// Places `id` at the first free position (row-major scan) unless it already has one.
-    pub fn place(&mut self, id: &str) -> Rect {
+    /// `None` when the grid has no free spot within `MAX_ROWS`: the card is then not shown.
+    pub fn place(&mut self, id: &str) -> Option<Rect> {
         if let Some(rect) = self.rect(id) {
-            return rect;
+            return Some(rect);
         }
-        let rect = self.first_free(DEFAULT_W, DEFAULT_H);
+        let rect = self.first_free(DEFAULT_W, DEFAULT_H)?;
         self.cards.push((id.to_string(), rect));
-        rect
+        Some(rect)
     }
 
-    fn first_free(&self, w: u32, h: u32) -> Rect {
-        let bottom = self.cards.iter().map(|(_, r)| r.y + r.h).max().unwrap_or(0);
-        for y in 0..=bottom {
-            for x in 0..=COLUMNS - w {
-                let candidate = Rect { x, y, w, h };
-                if self.is_free("", &candidate) {
-                    return candidate;
-                }
-            }
-        }
-        Rect {
-            x: 0,
-            y: bottom,
-            w,
-            h,
-        }
+    fn first_free(&self, w: u32, h: u32) -> Option<Rect> {
+        (0..=MAX_ROWS - h)
+            .flat_map(|y| (0..=COLUMNS - w).map(move |x| Rect { x, y, w, h }))
+            .find(|candidate| self.is_free("", candidate))
     }
 
-    /// True when `rect` overlaps no card other than `id` itself.
     pub fn is_free(&self, id: &str, rect: &Rect) -> bool {
         self.cards
             .iter()
             .all(|(other, r)| other == id || !r.overlaps(rect))
     }
 
-    /// Moves `id` to `rect`, or leaves it untouched when the area is taken.
     pub fn commit(&mut self, id: &str, rect: Rect) -> Result<Rect, Rejected> {
         let rect = rect.clamped();
         if !self.is_free(id, &rect) {
@@ -136,7 +123,6 @@ impl Grid {
         Ok(rect)
     }
 
-    /// Rows needed to show every card.
     pub fn rows(&self) -> u32 {
         self.cards.iter().map(|(_, r)| r.y + r.h).max().unwrap_or(0)
     }

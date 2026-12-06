@@ -2,8 +2,7 @@
 
 use std::path::PathBuf;
 
-use async_channel::Receiver;
-use gpui::{Context, MouseMoveEvent, Pixels, Point, Window};
+use gpui::{App, Context, MouseMoveEvent, Pixels, Point, Window};
 use postil_host::Update;
 
 use super::card::CardState;
@@ -27,42 +26,29 @@ pub struct Hub {
     layout_file: Option<PathBuf>,
 }
 
+pub struct DragStart<'a> {
+    pub id: &'a str,
+    pub kind: DragKind,
+    pub origin: Point<Pixels>,
+}
+
 impl Hub {
-    /// Opens the hub on the paths of the current environment.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        match Paths::resolve() {
-            Ok(paths) => Self::open(paths, window, cx),
-            Err(message) => {
-                eprintln!("postil: {message}");
-                let (_, inbox) = async_channel::unbounded();
-                Self::with_startup(
-                    Startup {
-                        paths: None,
-                        cards: Vec::new(),
-                        grid: Grid::default(),
-                        notices: vec![message],
-                    },
-                    inbox,
-                    window,
-                    cx,
-                )
-            }
-        }
+        let boot = match Paths::resolve() {
+            Ok(paths) => startup::start(paths),
+            Err(message) => Startup::failed(message),
+        };
+        Self::with_startup(boot, window, cx)
     }
 
-    /// Loads the extensions under `paths` and starts their workers.
     pub fn open(paths: Paths, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (updates, inbox) = async_channel::unbounded();
-        let boot = startup::start(paths, updates);
-        Self::with_startup(boot, inbox, window, cx)
+        Self::with_startup(startup::start(paths), window, cx)
     }
 
-    fn with_startup(
-        boot: Startup,
-        inbox: Receiver<Update>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    fn with_startup(boot: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        for notice in &boot.notices {
+            eprintln!("postil: {notice}");
+        }
         let hub = Hub {
             cards: boot.cards,
             grid: boot.grid,
@@ -72,6 +58,7 @@ impl Hub {
             layout_file: boot.paths.map(|p| p.layout_file()),
         };
         // The channel closes by itself when the last extension thread ends.
+        let inbox = boot.updates;
         cx.spawn_in(window, async move |this, cx| {
             while let Ok(update) = inbox.recv().await {
                 let applied = this.update_in(cx, |hub, window, cx| hub.apply(update, window, cx));
@@ -81,10 +68,22 @@ impl Hub {
             }
         })
         .detach();
+        let this = cx.weak_entity();
+        // Best effort: the process may exit before a worker handles what is sent here.
+        window.on_window_should_close(cx, move |_, cx| {
+            // An Err means the hub is already gone.
+            let _ = this.update(cx, |hub, cx| hub.flush_documents(cx));
+            true
+        });
         hub
     }
 
-    fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn add_card(&mut self, card: CardState) {
+        self.grid.place(&card.id);
+        self.cards.push(card);
+    }
+
+    pub fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
         let Some(card) = self.cards.iter_mut().find(|c| c.id == update.extension) else {
             return;
         };
@@ -93,20 +92,21 @@ impl Hub {
         cx.notify();
     }
 
-    pub fn begin_drag(
-        &mut self,
-        (id, kind): (&str, DragKind),
-        origin: Point<Pixels>,
-        cx: &mut Context<Self>,
-    ) {
+    fn flush_documents(&self, cx: &mut App) {
+        for card in &self.cards {
+            widgets::flush_documents(card, cx);
+        }
+    }
+
+    pub fn begin_drag(&mut self, start: DragStart, cx: &mut Context<Self>) {
         self.active_drag = Some(ActiveDrag {
             drag: Drag {
-                id: id.to_string(),
-                kind,
+                id: start.id.to_string(),
+                kind: start.kind,
                 dx: 0.0,
                 dy: 0.0,
             },
-            origin,
+            origin: start.origin,
         });
         cx.notify();
     }
@@ -124,18 +124,18 @@ impl Hub {
         cx.notify();
     }
 
-    /// Drops the card on the snapped cell, or back where it was on collision; saves the layout.
     pub fn end_drag(&mut self, cx: &mut Context<Self>) {
         let Some(active) = self.active_drag.take() else {
             return;
         };
-        if self.grid.apply_drag(&active.drag, &self.metrics).is_ok() {
+        let before = self.grid.rect(&active.drag.id);
+        let moved = self.grid.apply_drag(&active.drag, &self.metrics);
+        if moved.is_ok_and(|rect| Some(rect) != before) {
             self.persist_layout();
         }
         cx.notify();
     }
 
-    /// Where the card is drawn: the live snapped position while it is being dragged.
     pub fn display_rect(&self, id: &str) -> Option<Rect> {
         match &self.active_drag {
             Some(active) if active.drag.id == id => self.grid.propose(&active.drag, &self.metrics),
@@ -151,8 +151,11 @@ impl Hub {
         let Some(path) = &self.layout_file else {
             return;
         };
-        if let Err(message) = save_layout(path, &self.grid.to_layout()) {
-            eprintln!("postil: {message}");
+        let Err(message) = save_layout(path, &self.grid.to_layout()) else {
+            return;
+        };
+        eprintln!("postil: {message}");
+        if !self.notices.contains(&message) {
             self.notices.push(message);
         }
     }

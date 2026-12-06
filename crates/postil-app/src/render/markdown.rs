@@ -33,7 +33,6 @@ pub struct SpanStyle {
     pub strike: bool,
 }
 
-/// A styled or linked byte range of `TextBlock::text`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Span {
     pub range: Range<usize>,

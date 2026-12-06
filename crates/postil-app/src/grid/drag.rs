@@ -1,6 +1,6 @@
 //! Converts pointer drags in pixels into snapped cell rectangles.
 
-use super::{COLUMNS, Grid, MIN_H, MIN_W, Rect, Rejected};
+use super::{COLUMNS, Grid, MAX_ROWS, MIN_H, MIN_W, Rect, Rejected};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragKind {
@@ -8,7 +8,6 @@ pub enum DragKind {
     Resize,
 }
 
-/// A pointer drag of `dx`/`dy` pixels applied to the card `id`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Drag {
     pub id: String,
@@ -17,7 +16,6 @@ pub struct Drag {
     pub dy: f32,
 }
 
-/// Pixel size of one cell and of the gap between cells.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Metrics {
     pub col_width: f32,
@@ -25,7 +23,6 @@ pub struct Metrics {
     pub gap: f32,
 }
 
-/// Pixel bounds of a card, relative to the grid origin.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PixelRect {
     pub left: f32,
@@ -35,7 +32,6 @@ pub struct PixelRect {
 }
 
 impl Metrics {
-    /// Splits the available width into 12 columns separated by gaps.
     pub fn for_width(width: f32, row_height: f32, gap: f32) -> Metrics {
         let usable = width - gap * (COLUMNS - 1) as f32;
         Metrics {
@@ -46,7 +42,8 @@ impl Metrics {
     }
 
     pub fn bounds(&self, rect: &Rect) -> PixelRect {
-        let span = |cells: u32, size: f32| cells as f32 * size + (cells - 1) as f32 * self.gap;
+        let span =
+            |cells: u32, size: f32| cells as f32 * size + cells.saturating_sub(1) as f32 * self.gap;
         PixelRect {
             left: rect.x as f32 * (self.col_width + self.gap),
             top: rect.y as f32 * (self.row_height + self.gap),
@@ -71,17 +68,20 @@ impl Grid {
         let from = self.rect(&drag.id)?;
         let (cx, cy) = metrics.cells(drag.dx, drag.dy);
         let moved = |value: u32, delta: i64, min: i64, max: i64| {
-            (value as i64 + delta).clamp(min, max.max(min)) as u32
+            (value as i64)
+                .saturating_add(delta)
+                .clamp(min, max.max(min)) as u32
         };
+        let last_row = |height: u32| (MAX_ROWS - height) as i64;
         Some(match drag.kind {
             DragKind::Move => Rect {
                 x: moved(from.x, cx, 0, (COLUMNS - from.w) as i64),
-                y: moved(from.y, cy, 0, i64::MAX / 2),
+                y: moved(from.y, cy, 0, last_row(from.h)),
                 ..from
             },
             DragKind::Resize => Rect {
                 w: moved(from.w, cx, MIN_W as i64, (COLUMNS - from.x) as i64),
-                h: moved(from.h, cy, MIN_H as i64, i64::MAX / 2),
+                h: moved(from.h, cy, MIN_H as i64, (MAX_ROWS - from.y) as i64),
                 ..from
             },
         })

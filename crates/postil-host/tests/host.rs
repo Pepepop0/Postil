@@ -98,13 +98,10 @@ fn injects_secret_without_exposing_it() {
         requests[0].1,
         [("Authorization".to_owned(), "Bearer s3cr3t".to_owned())]
     );
-    assert!(
-        !format!("{card:?}").contains("s3cr3t"),
-        "the secret reached the guest"
-    );
+    assert_eq!(card_text(&card), "200 payload");
 
     let error = run_action(&fakes, API_CONFIG, "http-with-authorization").unwrap_err();
-    assert!(error.message().contains("managed by the host"), "{error:?}");
+    assert!(error.message().contains("not allowed"), "{error:?}");
 }
 
 #[test]
@@ -179,4 +176,42 @@ fn extension_trap_and_timeout_become_error_card() {
     );
     b.send(Command::Event(Event::Refresh));
     assert!(next("fixture-b").is_ok());
+}
+
+#[test]
+fn slow_host_calls_do_not_consume_the_guest_budget() {
+    use std::sync::Arc;
+
+    use postil_host::Ports;
+    use postil_host::ports::{HttpRequest, HttpResponse, Transport};
+
+    struct SlowTransport;
+    impl Transport for SlowTransport {
+        fn get(&self, _request: HttpRequest) -> Result<HttpResponse, String> {
+            std::thread::sleep(Duration::from_millis(1200));
+            Ok(HttpResponse {
+                status: 200,
+                body: b"late".to_vec(),
+            })
+        }
+    }
+
+    let base = fakes(FakeSecrets::default());
+    let ports = Ports {
+        transport: Arc::new(SlowTransport),
+        ..base.ports.clone()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let ext_dir = install_extension(&dir.path().join("extensions"), "fixture", API_CONFIG);
+    let host = host(ports, &dir.path().join("data"), Duration::from_millis(300));
+    let extension = host.load(&ext_dir).unwrap();
+    let mut instance = extension.instantiate().unwrap();
+    instance
+        .update(Event::Init(extension.config.clone()))
+        .unwrap();
+
+    let card = instance
+        .update(Event::Action("http".into()))
+        .expect("network time must not trap");
+    assert_eq!(card_text(&card), "200 late");
 }

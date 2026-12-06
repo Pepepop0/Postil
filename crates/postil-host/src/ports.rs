@@ -107,10 +107,12 @@ pub struct XdgOpener;
 
 impl UrlOpener for XdgOpener {
     fn open(&self, url: &Url) -> Result<(), String> {
-        Command::new("xdg-open")
+        let mut child = Command::new("xdg-open")
             .arg(url.as_str())
             .spawn()
-            .map(drop)
-            .map_err(|e| format!("cannot launch xdg-open: {e}"))
+            .map_err(|e| format!("cannot launch xdg-open: {e}"))?;
+        // Reap the child so it does not linger as a zombie.
+        std::thread::spawn(move || child.wait());
+        Ok(())
     }
 }

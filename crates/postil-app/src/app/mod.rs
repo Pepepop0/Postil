@@ -9,7 +9,8 @@ mod widgets;
 
 use gpui::{App, AppContext, Application, TitlebarOptions, WindowOptions};
 
-pub use hub::Hub;
+pub use card::CardState;
+pub use hub::{DragStart, Hub};
 
 const WINDOW_TITLE: &str = "postil";
 
@@ -24,7 +25,6 @@ fn window_options() -> WindowOptions {
     }
 }
 
-/// Opens the main window and runs until it is closed.
 pub fn run() {
     Application::new().run(|cx: &mut App| {
         cx.on_window_closed(|cx| {

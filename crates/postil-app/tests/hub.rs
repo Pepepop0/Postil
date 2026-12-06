@@ -1,7 +1,13 @@
-use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
-use postil_app::app::Hub;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::{Modifiers, MouseButton, TestAppContext, VisualContext, point, px};
+use postil_app::app::{CardState, Hub};
 use postil_app::grid::{Layout, Rect, load_layout};
 use postil_app::paths::Paths;
+use postil_app::render::{CommandSink, DEBOUNCE};
+use postil_host::{Card, Command, Component, Event, MarkdownDoc, Update};
 
 /// Two extension folders without a manifest: each becomes an error card, no WASM needed.
 fn home_with_two_broken_extensions() -> tempfile::TempDir {
@@ -32,6 +38,10 @@ fn dragging_a_title_bar_moves_the_card_snaps_rejects_collisions_and_saves(cx: &m
         cx.simulate_mouse_up(target, MouseButton::Left, Modifiers::none());
     };
 
+    // A plain click on the title bar changes nothing and must not touch the disk.
+    drag(cx, 0.0, 0.0);
+    assert!(!layout_file.exists());
+
     // Four columns right would land on "beta": rejected, nothing saved.
     drag(cx, pitch_x * 4.0 + 5.0, 0.0);
     assert_eq!(
@@ -54,7 +64,65 @@ fn dragging_a_title_bar_moves_the_card_snaps_rejects_collisions_and_saves(cx: &m
         h: 3,
     };
     assert_eq!(hub.read_with(cx, |h, _| h.grid.rect("alpha")), Some(moved));
-    let saved: Layout = load_layout(&layout_file).unwrap();
+    let saved: Layout = load_layout(&layout_file).unwrap().layout;
     let alpha = saved.card.iter().find(|p| p.id == "alpha").unwrap();
     assert_eq!(alpha.rect(), moved);
+}
+
+#[derive(Default)]
+struct Recorder(RefCell<Vec<Event>>);
+
+impl CommandSink for Recorder {
+    fn send(&self, command: Command) {
+        if let Command::Event(event) = command {
+            self.0.borrow_mut().push(event);
+        }
+    }
+}
+
+fn document_card(editable: bool) -> Update {
+    Update {
+        extension: "doc".to_string(),
+        result: Ok(Card {
+            title: "Doc".to_string(),
+            body: vec![Component::Markdown(MarkdownDoc {
+                source: String::new(),
+                editable,
+            })],
+            buttons: Vec::new(),
+        }),
+    }
+}
+
+#[gpui::test]
+fn switching_the_editor_off_sends_the_edit_that_was_still_pending(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let (hub, cx) =
+        cx.add_window_view(|window, cx| Hub::open(Paths::under_home(home.path()), window, cx));
+    let recorder = Rc::new(Recorder::default());
+    hub.update_in(cx, |hub, window, cx| {
+        hub.add_card(CardState::with_sink("doc", "Doc", recorder.clone()));
+        hub.apply(document_card(true), window, cx);
+    });
+    cx.run_until_parked();
+    let editor = hub.read_with(cx, |hub, _| hub.cards[0].widgets.documents[&0].clone());
+    cx.focus(&editor);
+    cx.simulate_keystrokes("h i");
+    assert!(
+        recorder.0.borrow().is_empty(),
+        "the debounce has not fired yet"
+    );
+    // Only the hub may keep the editor alive, as in the app.
+    drop(editor);
+
+    // The extension answers a toggle with a card that has no editor anymore.
+    hub.update_in(cx, |hub, window, cx| {
+        hub.apply(document_card(false), window, cx)
+    });
+    cx.executor()
+        .advance_clock(DEBOUNCE * 2 + Duration::from_millis(1));
+    cx.run_until_parked();
+
+    assert_eq!(*recorder.0.borrow(), [Event::TextChanged("hi".to_string())]);
+    assert!(hub.read_with(cx, |hub, _| hub.cards[0].widgets.documents.is_empty()));
 }
