@@ -2,7 +2,7 @@
 
 use crate::app::App;
 use crate::client::Client;
-use crate::endpoints;
+use crate::endpoints::Request;
 use crate::key::IssueKey;
 use crate::model::{Comments, Issue, Worklogs};
 use crate::state::{DetailData, DetailState, Tab, View};
@@ -10,14 +10,18 @@ use crate::state::{DetailData, DetailState, Tab, View};
 const DETAIL_WORKLOGS: u32 = 50;
 
 fn fetch(client: &Client, base: &str, key: &IssueKey) -> Result<DetailData, String> {
-    let issue: Issue = client.json(&format!("issue {key}"), &endpoints::issue(base, key))?;
+    let issue: Issue = client.json(&format!("issue {key}"), base, &Request::Issue(key))?;
     let comments: Comments =
-        client.json(&format!("comments {key}"), &endpoints::comments(base, key))?;
-    let worklog_url = endpoints::worklog(base, key, DETAIL_WORKLOGS);
-    let worklogs: Worklogs = client.json(&format!("worklog {key}"), &worklog_url)?;
+        client.json(&format!("comments {key}"), base, &Request::Comments(key))?;
+    let request = Request::Worklog {
+        key,
+        max_results: DETAIL_WORKLOGS,
+    };
+    let worklogs: Worklogs = client.json(&format!("worklog {key}"), base, &request)?;
     Ok(DetailData {
         issue,
         comments: comments.comments,
+        worklog_total: worklogs.total,
         worklogs: worklogs.worklogs,
     })
 }

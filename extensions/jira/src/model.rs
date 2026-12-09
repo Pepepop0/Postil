@@ -126,6 +126,7 @@ pub struct Comment {
 pub struct Worklogs {
     #[serde(default)]
     pub worklogs: Vec<Worklog>,
+    pub total: Option<u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

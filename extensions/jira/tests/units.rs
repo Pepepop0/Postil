@@ -1,7 +1,7 @@
 use jira::adf::{UNSUPPORTED, to_markdown};
-use jira::jql::escape_literal;
+use jira::jql::{Filter, Sources, build, escape_text};
 use jira::key::IssueKey;
-use jira::time::{Local, format_duration, monday_of, parse_timestamp, ymd};
+use jira::time::{Local, format_duration, monday_of, parse_timestamp, sum_seconds, ymd};
 use serde_json::json;
 
 #[test]
@@ -93,22 +93,115 @@ fn timestamps_durations_and_labels() {
 #[test]
 fn issue_keys_are_validated_and_normalized() {
     assert_eq!(IssueKey::parse(" arch-12 ").unwrap().as_str(), "ARCH-12");
+    assert_eq!(
+        IssueKey::parse("my_proj2-7").unwrap().as_str(),
+        "MY_PROJ2-7"
+    );
     for bad in [
         "",
         "A-1",
         "1AB-2",
         "AB-",
         "AB-1x",
-        "AB_C-1",
         "AB-1 OR x",
         "../x-1",
         "AB-1/worklog",
+        "_AB-2",
+        "AB-1?x",
+        "AB-1#x",
+        "AB-1%2F",
+        "AB.C-1",
+        "AB-C-1",
     ] {
         assert!(IssueKey::parse(bad).is_none(), "{bad}");
     }
 }
 
 #[test]
-fn jql_literals_escape_backslash_quote_and_controls() {
-    assert_eq!(escape_literal("a\"b\\c\nd"), "a\\\"b\\\\c d");
+fn words_shaped_like_keys_search_as_keys() {
+    // Documented ambiguity: `utf-8` and `covid-19` look like issue keys, so they are searched
+    // as `key = UTF-8` / `key = COVID-19` rather than as text.
+    let sources = Sources {
+        open_jql: None,
+        custom: &[],
+    };
+    assert_eq!(build(Filter::Open, &sources, "utf-8"), "key = UTF-8");
+    assert_eq!(build(Filter::Open, &sources, "covid-19"), "key = COVID-19");
+}
+
+#[test]
+fn text_search_escapes_both_layers() {
+    assert_eq!(escape_text("plain words"), "plain words");
+    assert_eq!(
+        escape_text("foo: (draft) a+b-c \"q\" \\ x\ny"),
+        "foo\\\\: \\\\(draft\\\\) a\\\\+b\\\\-c \\\\\\\"q\\\\\\\" \\\\\\\\ x y"
+    );
+    for c in "+-&|!(){}[]^~*?:/".chars() {
+        assert_eq!(escape_text(&c.to_string()), format!("\\\\{c}"));
+    }
+}
+
+fn split(jql: &str, text: &str) -> String {
+    let sources = Sources {
+        open_jql: Some(jql),
+        custom: &[],
+    };
+    build(Filter::Open, &sources, text)
+}
+
+#[test]
+fn order_by_is_found_with_any_spacing_case_and_outside_quotes() {
+    assert_eq!(
+        split("project = X ORDER  BY created", "t"),
+        "(project = X) AND text ~ \"t\" ORDER BY created"
+    );
+    assert_eq!(
+        split("project = X\nORDER\tBY\n created DESC", "t"),
+        "(project = X) AND text ~ \"t\" ORDER BY created DESC"
+    );
+    assert_eq!(
+        split("project = X order by rank", "t"),
+        "(project = X) AND text ~ \"t\" ORDER BY rank".replace("ORDER BY", "order by")
+    );
+    assert_eq!(
+        split("summary ~ \"order by\" AND project = X", "t"),
+        "(summary ~ \"order by\" AND project = X) AND text ~ \"t\""
+    );
+    assert_eq!(
+        split("summary ~ 'a order by b' ORDER BY rank", "t"),
+        "(summary ~ 'a order by b') AND text ~ \"t\" ORDER BY rank"
+    );
+    assert_eq!(
+        split("summary ~ \"say \\\"order by\\\" now\" order by rank", ""),
+        "summary ~ \"say \\\"order by\\\" now\" order by rank"
+    );
+    assert_eq!(
+        split("labels = reorder_by AND x = border by", "t"),
+        "(labels = reorder_by AND x = border by) AND text ~ \"t\""
+    );
+    assert_eq!(split("project = X", ""), "project = X");
+}
+
+#[test]
+fn hostile_numbers_never_panic() {
+    let items = json!([
+        {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "one"}]}]},
+        {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "two"}]}]}
+    ]);
+    let list = json!({"type": "orderedList", "attrs": {"order": u64::MAX}, "content": items});
+    let markdown = to_markdown(&json!({"type": "doc", "content": [list]}));
+    assert!(markdown.contains("18446744073709551615. one"), "{markdown}");
+    assert_eq!(sum_seconds([u64::MAX, u64::MAX, 5].into_iter()), u64::MAX);
+    let local = Local {
+        now: u64::MAX,
+        offset: i32::MAX,
+    };
+    let _ = (
+        local.today(),
+        local.relative(0),
+        local.day_title(i64::MAX),
+        ymd(i64::MAX),
+        monday_of(i64::MAX),
+        monday_of(i64::MIN),
+    );
 }

@@ -17,7 +17,7 @@ fn signed(secs: u64) -> i64 {
 
 /// Days since 1970-01-01 to (year, month index, day) in the proleptic Gregorian calendar.
 fn civil(days: i64) -> (i64, usize, i64) {
-    let z = days + 719_468;
+    let z = days.saturating_add(719_468);
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -47,12 +47,14 @@ pub fn ymd(day: i64) -> String {
 
 /// The Monday of the week holding `day`.
 pub fn monday_of(day: i64) -> i64 {
-    day - (day + 3).rem_euclid(7)
+    day.saturating_sub(day.saturating_add(3).rem_euclid(7))
 }
 
 impl Local {
     pub fn day(&self, secs: u64) -> i64 {
-        (signed(secs) + i64::from(self.offset)).div_euclid(86_400)
+        signed(secs)
+            .saturating_add(i64::from(self.offset))
+            .div_euclid(86_400)
     }
 
     pub fn today(&self) -> i64 {
@@ -75,7 +77,7 @@ impl Local {
 
     /// `Seg 3 nov`.
     pub fn day_title(&self, day: i64) -> String {
-        let weekday = usize::try_from((day + 4).rem_euclid(7)).unwrap_or(0);
+        let weekday = usize::try_from(day.saturating_add(4).rem_euclid(7)).unwrap_or(0);
         format!("{} {}", WEEKDAYS[weekday], self.day_date(day))
     }
 
@@ -94,6 +96,11 @@ impl Local {
             _ => self.date(then),
         }
     }
+}
+
+/// Sums durations without overflowing on hostile values.
+pub fn sum_seconds(values: impl Iterator<Item = u64>) -> u64 {
+    values.fold(0, u64::saturating_add)
 }
 
 /// `1h 30m`, `2h`, `45m`; seconds only below one minute.

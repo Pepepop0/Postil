@@ -40,11 +40,66 @@ fn parts(clause: &str, order: &str) -> Parts {
     }
 }
 
-/// Splits a user JQL at its last `ORDER BY`.
+fn is_word(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_'
+}
+
+/// Length of `word` (ASCII case-insensitive) at the start of `bytes`, when it is a whole word.
+fn word_at(bytes: &[u8], word: &str) -> Option<usize> {
+    let end = word.len();
+    let head = bytes.get(..end)?;
+    let boundary = bytes.get(end).is_none_or(|byte| !is_word(*byte));
+    (head.eq_ignore_ascii_case(word.as_bytes()) && boundary).then_some(end)
+}
+
+/// Length of `ORDER<whitespace>BY` at the start of `bytes`, whitespace being one or more of
+/// any kind (spaces, tabs, newlines).
+fn order_by_len(bytes: &[u8]) -> Option<usize> {
+    let order = word_at(bytes, "order")?;
+    let gap = bytes[order..]
+        .iter()
+        .take_while(|byte| byte.is_ascii_whitespace())
+        .count();
+    if gap == 0 {
+        return None;
+    }
+    let by = word_at(&bytes[order + gap..], "by")?;
+    Some(order + gap + by)
+}
+
+/// Byte offset of the last `ORDER BY` outside quoted strings.
+fn last_order_by(jql: &str) -> Option<usize> {
+    let bytes = jql.as_bytes();
+    let mut quote: Option<u8> = None;
+    let mut found = None;
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        match quote {
+            Some(_) if byte == b'\\' => index += 1,
+            Some(open) if byte == open => quote = None,
+            Some(_) => {}
+            None if byte == b'"' || byte == b'\'' => quote = Some(byte),
+            None if (index == 0 || !is_word(bytes[index - 1]))
+                && order_by_len(&bytes[index..]).is_some() =>
+            {
+                found = Some(index);
+            }
+            None => {}
+        }
+        index += 1;
+    }
+    found
+}
+
+/// Splits a user JQL at its last top-level `ORDER BY`; the order part has its whitespace
+/// collapsed. Without one, everything is the clause.
 fn split_order(jql: &str) -> Parts {
-    let lower = jql.to_ascii_lowercase();
-    match lower.rfind("order by") {
-        Some(at) => parts(jql[..at].trim(), jql[at..].trim()),
+    match last_order_by(jql) {
+        Some(at) => {
+            let order: Vec<&str> = jql[at..].split_whitespace().collect();
+            parts(jql[..at].trim(), &order.join(" "))
+        }
         None => parts(jql.trim(), ""),
     }
 }
@@ -145,14 +200,23 @@ impl Filter {
     }
 }
 
-/// Escapes text for a JQL string literal: backslash and double quote; control characters
+/// Characters Lucene (behind JQL's `text ~`) treats as operators.
+const TEXT_SEARCH_RESERVED: &str = "+-&|!(){}[]^~*?:/";
+
+/// Escapes user text for `text ~ "..."`. Two layers apply: the JQL string literal (`\\` and `"`)
+/// and the text-search syntax, whose escape is itself a backslash, so each one doubles:
+/// reserved characters become `\\c`, a backslash `\\\\` and a quote `\\\"`. Control characters
 /// become spaces.
-pub fn escape_literal(text: &str) -> String {
+pub fn escape_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\\\\\"),
+            '"' => out.push_str("\\\\\\\""),
+            c if TEXT_SEARCH_RESERVED.contains(c) => {
+                out.push_str("\\\\");
+                out.push(c);
+            }
             c if c.is_control() => out.push(' '),
             c => out.push(c),
         }
@@ -163,8 +227,8 @@ pub fn escape_literal(text: &str) -> String {
 fn compose(parts: Parts, text: &str) -> String {
     let clause = match (parts.clause.is_empty(), text.is_empty()) {
         (_, true) => parts.clause,
-        (true, false) => format!("text ~ \"{}\"", escape_literal(text)),
-        (false, false) => format!("({}) AND text ~ \"{}\"", parts.clause, escape_literal(text)),
+        (true, false) => format!("text ~ \"{}\"", escape_text(text)),
+        (false, false) => format!("({}) AND text ~ \"{}\"", parts.clause, escape_text(text)),
     };
     format!("{clause} {}", parts.order).trim().to_owned()
 }

@@ -4,7 +4,7 @@
 pub struct IssueKey(String);
 
 impl IssueKey {
-    /// Accepts `^[A-Za-z][A-Za-z0-9]+-\d+$` and normalizes to uppercase.
+    /// Accepts `^[A-Za-z][A-Za-z0-9_]+-\d+$` and normalizes to uppercase.
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.trim();
         let (project, number) = text.rsplit_once('-')?;
@@ -13,7 +13,7 @@ impl IssueKey {
         let rest = chars.as_str();
         let valid = first_is_letter
             && !rest.is_empty()
-            && rest.chars().all(|c| c.is_ascii_alphanumeric())
+            && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
             && !number.is_empty()
             && number.chars().all(|c| c.is_ascii_digit());
         valid.then(|| Self(text.to_ascii_uppercase()))

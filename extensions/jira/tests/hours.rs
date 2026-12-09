@@ -140,17 +140,14 @@ fn timesheet_errors_keep_the_last_week_with_an_error_line() {
     let mut h = week_harness();
     h.init();
     let good = h.action("hours");
-    h.route("/issue/DEMO-22/worklog", 500, "{}");
+    h.route("worklogDate%20%3E%3D%20%22", 500, "{}");
     let card = h.action("week-previous");
     assert_eq!(texts(&card)[0], "Semana de 3 nov a 9 nov");
     assert_eq!(card.body.len(), good.body.len() + 1);
     let Some(Component::Text(error)) = card.body.last() else {
         panic!("error line last");
     };
-    assert_eq!(
-        error,
-        "Erro: worklog DEMO-22: 500: unexpected response from Jira"
-    );
+    assert_eq!(error, "Erro: search: 500: unexpected response from Jira");
 }
 
 #[test]

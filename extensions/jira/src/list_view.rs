@@ -42,6 +42,7 @@ pub fn card(list: &ListState, ctx: &Ctx) -> Card {
             .collect(),
         reorderable: false,
     }));
+    body.extend(list.notice.clone().map(Component::Text));
     body.extend(error_line(list.error.as_deref()));
     let mut buttons = vec![button(REFRESH, "Atualizar", false)];
     if list.can_load_more() {

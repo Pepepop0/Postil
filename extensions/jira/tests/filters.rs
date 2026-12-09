@@ -199,9 +199,9 @@ fn typing_stores_the_draft_and_enter_runs_the_search() {
     h.submit("log\"in\\");
     assert_eq!(
         decode(&encoded(&h.last_url())),
-        "(assignee = currentUser() AND resolution = Unresolved) AND text ~ \"log\\\"in\\\\\" ORDER BY updated DESC"
+        r#"(assignee = currentUser() AND resolution = Unresolved) AND text ~ "log\\\"in\\\\" ORDER BY updated DESC"#
     );
-    assert!(encoded(&h.last_url()).contains("text%20~%20%22log%5C%22in%5C%5C%22"));
+    assert!(encoded(&h.last_url()).contains("text%20~%20%22log%5C%5C%5C%22in%5C%5C%5C%5C%22"));
     let card = h.send(Event::InputChanged(field("other", "ignored")));
     assert_eq!(ids(&card).len(), 3);
 }

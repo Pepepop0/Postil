@@ -3,7 +3,7 @@
 mod common;
 
 use common::{BASE, Harness};
-use jira::endpoints::{self, Search, SprintIssues, SprintState};
+use jira::endpoints::{Request, Search, SprintIssues, SprintState};
 use jira::key::IssueKey;
 use postil_sdk::Event;
 
@@ -34,32 +34,76 @@ fn is_allowed(url: &str) -> bool {
     }
 }
 
+/// One sample per `Request` variant. The exhaustive `match` in `variant_index` stops compiling
+/// when a variant is added, and `every_variant_has_a_sample` then fails until a sample exists.
+fn samples<'a>(key: &'a IssueKey) -> Vec<Request<'a>> {
+    vec![
+        Request::Myself,
+        Request::Search(Search {
+            jql: "a b",
+            fields: "summary",
+            max_results: 5,
+            page_token: Some("t"),
+        }),
+        Request::Issue(key),
+        Request::Comments(key),
+        Request::Worklog {
+            key,
+            max_results: 50,
+        },
+        Request::BoardSprints {
+            board: 7,
+            state: SprintState::Active,
+        },
+        Request::BoardSprints {
+            board: 7,
+            state: SprintState::Future,
+        },
+        Request::SprintIssues {
+            sprint: 42,
+            query: SprintIssues {
+                jql: "x",
+                max_results: 5,
+                start_at: Some(5),
+            },
+        },
+    ]
+}
+
+const VARIANTS: usize = 7;
+
+fn variant_index(request: &Request) -> usize {
+    match request {
+        Request::Myself => 0,
+        Request::Search(_) => 1,
+        Request::Issue(_) => 2,
+        Request::Comments(_) => 3,
+        Request::Worklog { .. } => 4,
+        Request::BoardSprints { .. } => 5,
+        Request::SprintIssues { .. } => 6,
+    }
+}
+
+#[test]
+fn every_variant_has_a_sample() {
+    let key = IssueKey::parse("demo-1").unwrap();
+    let mut seen = [false; VARIANTS];
+    for request in samples(&key) {
+        seen[variant_index(&request)] = true;
+    }
+    assert!(
+        seen.iter().all(|covered| *covered),
+        "add a sample for the new Request variant"
+    );
+}
+
 #[test]
 fn only_read_endpoints_are_ever_requested() {
     let key = IssueKey::parse("demo-1").unwrap();
-    let search = Search {
-        jql: "a b",
-        fields: "summary",
-        max_results: 5,
-        page_token: Some("t"),
-    };
-    let sprint = SprintIssues {
-        jql: "x",
-        max_results: 5,
-        start_at: Some(5),
-    };
-    let direct = [
-        endpoints::myself(BASE),
-        endpoints::search(BASE, &search),
-        endpoints::issue(BASE, &key),
-        endpoints::comments(BASE, &key),
-        endpoints::worklog(BASE, &key, 50),
-        endpoints::board_sprints(BASE, 7, SprintState::Active),
-        endpoints::board_sprints(BASE, 7, SprintState::Future),
-        endpoints::sprint_issues(BASE, 42, &sprint),
-    ];
-    for url in &direct {
-        assert!(is_allowed(url), "{url}");
+    for request in samples(&key) {
+        let url = request.url(BASE);
+        assert!(request.allowed(), "{url}");
+        assert!(is_allowed(&url), "{url}");
     }
     assert!(!is_allowed(
         "https://demo.example.net/rest/api/3/issue/DEMO-1/transitions"
@@ -109,4 +153,16 @@ fn manifest_declares_only_the_http_capability() {
     assert_eq!(capabilities.len(), 1);
     assert_eq!(capabilities[0].as_str(), Some("http"));
     assert_eq!(manifest["sdk"].as_integer(), Some(2));
+    assert!(manifest.get("files").is_none(), "no [files] table");
+
+    let rules = manifest["http"].as_array().unwrap();
+    assert_eq!(rules.len(), 1, "exactly one [[http]] rule");
+    let rule = rules[0].as_table().unwrap();
+    assert_eq!(
+        rule.get("host_config").and_then(|v| v.as_str()),
+        Some("base_url")
+    );
+    assert_eq!(rule.get("auth").and_then(|v| v.as_str()), Some("basic"));
+    assert_eq!(rule.get("secret").and_then(|v| v.as_str()), Some("token"));
+    assert!(rule.get("host").is_none());
 }

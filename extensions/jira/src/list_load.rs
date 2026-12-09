@@ -1,7 +1,8 @@
 //! Loading the issue list: search pages, board sprints and the search/filter events.
 
 use crate::app::App;
-use crate::endpoints::{self, ISSUE_FIELDS, Search, SprintIssues, SprintState};
+use crate::client::{Answer, status_text};
+use crate::endpoints::{ISSUE_FIELDS, Request, Search, SprintIssues, SprintState};
 use crate::jql::{self, Filter};
 use crate::model::{SearchPage, SprintIssuesPage, SprintList};
 use crate::state::{Cursor, Page, Sprint, View};
@@ -57,30 +58,31 @@ impl App {
             Some(Cursor::Token(token)) => Some(token.as_str()),
             _ => None,
         };
-        let url = endpoints::search(
-            base,
-            &Search {
-                jql: &query,
-                fields: ISSUE_FIELDS,
-                max_results: self.settings.max_results,
-                page_token: token,
-            },
-        );
-        let page: SearchPage = self.client.json("search", &url)?;
+        let search = Search {
+            jql: &query,
+            fields: ISSUE_FIELDS,
+            max_results: self.settings.max_results,
+            page_token: token,
+        };
+        let page: SearchPage = self.client.json("search", base, &Request::Search(search))?;
         let more = page.is_last != Some(true);
         Ok(Page {
             issues: page.issues,
             next: page.next_page_token.filter(|_| more).map(Cursor::Token),
             sprint: None,
+            notice: None,
         })
     }
 
     fn fetch_sprint_page(&self, request: &PageRequest, board: u64) -> Result<Page, String> {
+        if matches!(request.cursor, Some(Cursor::Token(_))) {
+            return self.fetch_search_page(request);
+        }
         let sprint = match request.sprint {
             Some(sprint) => sprint.clone(),
             None => match self.find_sprint(board)? {
-                Some(sprint) => sprint,
-                None => return self.fetch_search_page(request),
+                Lookup::Found(sprint) => sprint,
+                Lookup::NoSprints => return self.fallback_page(request),
             },
         };
         let base = self.settings.base()?;
@@ -89,37 +91,60 @@ impl App {
             Some(Cursor::Offset(offset)) => Some(*offset),
             _ => None,
         };
-        let max_results = self.settings.max_results;
-        let sprint_request = SprintIssues {
+        let sprint_issues = SprintIssues {
             jql: &query,
-            max_results,
+            max_results: self.settings.max_results,
             start_at,
         };
-        let url = endpoints::sprint_issues(base, sprint.id, &sprint_request);
-        let page: SprintIssuesPage = self.client.json("sprint issues", &url)?;
-        let next_offset = page.start_at.or(start_at).unwrap_or(0) + len_u32(page.issues.len());
+        let request_url = Request::SprintIssues {
+            sprint: sprint.id,
+            query: sprint_issues,
+        };
+        let page: SprintIssuesPage = self.client.json("sprint issues", base, &request_url)?;
+        let first = page.start_at.or(start_at).unwrap_or(0);
+        let next_offset = first.saturating_add(len_u32(page.issues.len()));
         let more = page.total.is_some_and(|total| next_offset < total) && !page.issues.is_empty();
         Ok(Page {
             issues: page.issues,
             next: more.then_some(Cursor::Offset(next_offset)),
             sprint: Some(sprint),
+            notice: None,
         })
     }
 
+    /// A board without sprints (kanban answers 400): use the `openSprints()` JQL and say so.
+    fn fallback_page(&self, request: &PageRequest) -> Result<Page, String> {
+        let mut page = self.fetch_search_page(request)?;
+        page.notice = Some(NO_SPRINTS_NOTICE.to_owned());
+        Ok(page)
+    }
+
     /// The first active sprint of the board, else the first future one.
-    fn find_sprint(&self, board: u64) -> Result<Option<Sprint>, String> {
+    fn find_sprint(&self, board: u64) -> Result<Lookup, String> {
         let base = self.settings.base()?;
         for state in [SprintState::Active, SprintState::Future] {
-            let url = endpoints::board_sprints(base, board, state);
-            let list: SprintList = self.client.json("board sprints", &url)?;
+            let request = Request::BoardSprints { board, state };
+            let answer: Answer<SprintList> = self.client.answer("board sprints", base, &request)?;
+            let list = match answer {
+                Ok(list) => list,
+                Err(400) => return Ok(Lookup::NoSprints),
+                Err(status) => return Err(format!("board sprints: {}", status_text(status))),
+            };
             if let Some(entry) = list.values.into_iter().next() {
                 let name = entry.name.unwrap_or_else(|| format!("Sprint {}", entry.id));
-                return Ok(Some(Sprint { id: entry.id, name }));
+                return Ok(Lookup::Found(Sprint { id: entry.id, name }));
             }
         }
-        Ok(None)
+        Ok(Lookup::NoSprints)
     }
 }
+
+enum Lookup {
+    Found(Sprint),
+    NoSprints,
+}
+
+const NO_SPRINTS_NOTICE: &str = "Quadro sem sprints: usando openSprints()";
 
 fn len_u32(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)

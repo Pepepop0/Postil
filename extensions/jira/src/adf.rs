@@ -76,7 +76,7 @@ fn list(node: &Value, ordered: bool, depth: usize) -> String {
     join(
         items.map(|(item, index)| {
             let prefix = if ordered {
-                format!("{}. ", start + index)
+                format!("{}. ", start.saturating_add(index))
             } else {
                 "- ".to_owned()
             };

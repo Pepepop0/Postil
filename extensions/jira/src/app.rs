@@ -61,9 +61,12 @@ impl App {
     }
 
     fn handle(&mut self, event: Event) -> Result<(), String> {
+        if let Some(problem) = &self.settings.problem {
+            return Err(problem.clone());
+        }
         match event {
             Event::Init(_) => self.start(),
-            Event::Refresh => self.refresh(),
+            Event::Refresh => self.auto_refresh(),
             Event::Action(id) => self.on_action(&id),
             Event::InputChanged(field) if field.name == SEARCH => {
                 self.list.draft = field.value;
@@ -76,9 +79,6 @@ impl App {
     }
 
     fn start(&mut self) -> Result<(), String> {
-        if let Some(problem) = &self.settings.problem {
-            return Err(problem.clone());
-        }
         self.reload_list(Filter::default(), String::new())
     }
 
@@ -88,6 +88,15 @@ impl App {
         }
         self.list.draft.clone_from(&text);
         self.reload_list(self.list.filter, text.trim().to_owned())
+    }
+
+    /// The periodic refresh. The timesheet costs dozens of requests, so it only reloads on
+    /// an explicit user action.
+    fn auto_refresh(&mut self) -> Result<(), String> {
+        match self.view {
+            View::Hours => Ok(()),
+            _ => self.refresh(),
+        }
     }
 
     fn refresh(&mut self) -> Result<(), String> {

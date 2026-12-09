@@ -25,6 +25,7 @@ pub struct Page {
     pub issues: Vec<Issue>,
     pub next: Option<Cursor>,
     pub sprint: Option<Sprint>,
+    pub notice: Option<String>,
 }
 
 #[derive(Default)]
@@ -37,6 +38,8 @@ pub struct ListState {
     pub issues: Vec<Issue>,
     pub next: Option<Cursor>,
     pub sprint: Option<Sprint>,
+    /// A line shown after the rows, e.g. that the board has no sprints.
+    pub notice: Option<String>,
     pub loaded: bool,
     pub error: Option<String>,
 }
@@ -48,6 +51,7 @@ impl ListState {
         self.issues = page.issues;
         self.next = page.next;
         self.sprint = page.sprint;
+        self.notice = page.notice;
         self.loaded = true;
         self.error = None;
         self.cap();
@@ -79,6 +83,8 @@ pub struct DetailData {
     pub issue: Issue,
     pub comments: Vec<Comment>,
     pub worklogs: Vec<Worklog>,
+    /// The issue's worklog count as Jira reports it; larger than `worklogs` when truncated.
+    pub worklog_total: Option<u64>,
 }
 
 pub struct DetailState {
@@ -101,6 +107,8 @@ pub struct HoursState {
     /// Local day number of the Monday of the shown week.
     pub monday: i64,
     pub entries: Vec<HourEntry>,
+    /// Why the week may be incomplete (failed or truncated requests).
+    pub notes: Vec<String>,
     pub loaded: bool,
     pub error: Option<String>,
 }

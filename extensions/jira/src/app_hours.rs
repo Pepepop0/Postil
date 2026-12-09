@@ -1,7 +1,7 @@
 //! Opening and moving the weekly timesheet.
 
 use crate::app::App;
-use crate::endpoints;
+use crate::endpoints::Request;
 use crate::hours::{self, WeekRequest};
 use crate::model::Myself;
 use crate::state::View;
@@ -13,7 +13,7 @@ impl App {
             return Ok(me.clone());
         }
         let base = self.settings.base()?;
-        let me: Myself = self.client.json("myself", &endpoints::myself(base))?;
+        let me: Myself = self.client.json("myself", base, &Request::Myself)?;
         self.me = Some(me.account_id.clone());
         Ok(me.account_id)
     }
@@ -30,9 +30,10 @@ impl App {
             local: self.local(),
             monday,
         };
-        let entries = hours::fetch(&self.client, &request)?;
+        let week = hours::fetch(&self.client, &request)?;
         self.hours.monday = monday;
-        self.hours.entries = entries;
+        self.hours.entries = week.entries;
+        self.hours.notes = week.notes;
         self.hours.loaded = true;
         self.hours.error = None;
         self.view = View::Hours;
@@ -44,6 +45,6 @@ impl App {
         if !matches!(self.view, View::Hours) {
             return Ok(());
         }
-        self.open_week(self.hours.monday + 7 * weeks)
+        self.open_week(self.hours.monday.saturating_add(7 * weeks))
     }
 }

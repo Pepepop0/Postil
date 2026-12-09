@@ -7,7 +7,7 @@ use crate::app_ids::BACK;
 use crate::endpoints::browse;
 use crate::model::{Comment, Fields, Named, Person, Worklog};
 use crate::state::{Ctx, DetailData, DetailState};
-use crate::time::{format_duration, parse_timestamp};
+use crate::time::{format_duration, parse_timestamp, sum_seconds};
 use crate::view_common::{REFRESH, TITLE, button, error_line};
 
 fn named(value: &Option<Named>) -> Option<String> {
@@ -112,10 +112,15 @@ fn worklogs(data: &DetailData, ctx: &Ctx) -> String {
     if data.worklogs.is_empty() {
         return "## Horas lançadas\n\n_Nenhuma hora lançada._".to_owned();
     }
-    let total: u64 = data.worklogs.iter().filter_map(|w| w.seconds).sum();
+    let total = sum_seconds(data.worklogs.iter().filter_map(|w| w.seconds));
+    let shown = data.worklogs.len() as u64;
+    let partial = match data.worklog_total {
+        Some(all) if all > shown => format!(" (parcial: {shown} de {all} apontamentos)"),
+        _ => String::new(),
+    };
     let lines: Vec<String> = data.worklogs.iter().map(|w| worklog_line(w, ctx)).collect();
     format!(
-        "## Horas lançadas\n\n{}\n\n**Total:** {}",
+        "## Horas lançadas\n\n{}\n\n**Total:** {}{partial}",
         lines.join("\n"),
         format_duration(total)
     )
