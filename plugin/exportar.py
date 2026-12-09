@@ -11,7 +11,9 @@ rodapé, num perfil temporário (não mexe no navegador aberto).
 from __future__ import annotations
 
 import argparse
+import base64
 import html
+import mimetypes
 import os
 from pathlib import Path
 import re
@@ -39,6 +41,7 @@ li.tarefa { list-style: none; margin-left: -1.2em; }
 hr { border: none; border-top: 1px solid #e4e4e7; margin: 1.4em 0; }
 table { border-collapse: collapse; } th, td { border: 1px solid #e4e4e7; padding: .3em .6em; }
 del { color: #71717a; }
+img { display: block; max-width: 100%; height: auto; margin: .5em 0 1em; border: 1px solid #e4e4e7; border-radius: 6px; break-inside: avoid; page-break-inside: avoid; }
 """
 
 
@@ -174,7 +177,32 @@ def para_html_simples(md: str) -> str:
     return "\n".join(saida)
 
 
-def para_html(md: str, titulo: str) -> str:
+def embutir_imagens(corpo: str, base: Path | None) -> str:
+    """Troca o src das imagens locais (ex.: anexos/x.png) por data: URI.
+
+    O HTML é impresso de uma pasta temporária, então caminhos relativos à nota
+    não resolveriam; embutir também evita depender do acesso a file:// do Chrome.
+    """
+    if base is None:
+        return corpo
+
+    def trocar(m):
+        src = html.unescape(m.group(2))
+        if re.match(r"^(data:|https?:)", src, re.I):
+            return m.group(0)
+        caminho = Path(src[7:]) if src.startswith("file://") else Path(src).expanduser()
+        if not caminho.is_absolute():
+            caminho = base / caminho
+        if not caminho.is_file():
+            return m.group(0)
+        tipo = mimetypes.guess_type(caminho.name)[0] or "image/png"
+        dados = base64.b64encode(caminho.read_bytes()).decode("ascii")
+        return f'{m.group(1)}data:{tipo};base64,{dados}{m.group(3)}'
+
+    return re.sub(r'(<img\b[^>]*?\bsrc=")([^"]+)(")', trocar, corpo)
+
+
+def para_html(md: str, titulo: str, base: Path | None = None) -> str:
     try:
         import markdown  # type: ignore
 
@@ -182,19 +210,20 @@ def para_html(md: str, titulo: str) -> str:
         corpo = corpo.replace("<li>[ ] ", '<li class="tarefa">☐ ').replace("<li>[x] ", '<li class="tarefa">☑ ')
     except ImportError:
         corpo = para_html_simples(md)
+    corpo = embutir_imagens(corpo, base)
     return (
         f'<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>{html.escape(titulo)}</title>'
         f"<style>{CSS}</style></head><body>{corpo}</body></html>"
     )
 
 
-def para_pdf(md: str, titulo: str, saida: Path) -> None:
+def para_pdf(md: str, titulo: str, saida: Path, base: Path | None = None) -> None:
     navegador = next((shutil.which(n) for n in NAVEGADORES if shutil.which(n)), None)
     if navegador is None:
         raise RuntimeError("precisa do Google Chrome ou do Chromium para gerar PDF")
     with tempfile.TemporaryDirectory(prefix="nota-pdf-") as pasta:
         pagina = Path(pasta) / "nota.html"
-        pagina.write_text(para_html(md, titulo), encoding="utf-8")
+        pagina.write_text(para_html(md, titulo, base), encoding="utf-8")
         perfil = Path(pasta) / "perfil"
         r = subprocess.run(
             [navegador, "--headless=new", "--disable-gpu", "--no-first-run", "--no-pdf-header-footer",
@@ -221,7 +250,7 @@ def main() -> int:
         elif a.formato == "txt":
             saida.write_text(para_texto(md), encoding="utf-8")
         else:
-            para_pdf(md, a.titulo, saida)
+            para_pdf(md, a.titulo, saida, Path(a.entrada).expanduser().resolve().parent)
         print(saida)
         return 0
     except Exception as erro:
