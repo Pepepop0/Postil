@@ -564,6 +564,12 @@ class Janela(Adw.ApplicationWindow):
         self.pagina_jira.abrir(chave)
 
     def exportar(self, caminho: Path, titulo: str, formato: str) -> None:
+        if formato == "pdf-opcoes":
+            # PDF com opções (tema, papel, capa…) e prévia: janela própria.
+            # "pdf" sozinho segue abaixo e usa as opções salvas da última vez.
+            from exportar_pdf import DialogoPdf
+            DialogoPdf(self, caminho, titulo).present(self)
+            return
         nome = "".join("-" if c in '/\\:*?"<>|' else c for c in titulo)
         dialogo = Gtk.FileDialog(title="Exportar nota", initial_name=f"{nome}.{formato}")
         downloads = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
