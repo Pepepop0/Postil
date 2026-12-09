@@ -11,6 +11,7 @@ use wasmtime::{Config, Engine, Store, StoreLimitsBuilder, UpdateDeadline};
 use wasmtime_wasi::WasiCtx;
 
 use crate::bindings::{self, Card, Event, Field};
+use crate::files::{FileReader, FileRoot};
 use crate::manifest::Manifest;
 use crate::policy::HttpPolicy;
 use crate::state::{CallClock, HostState, Ports};
@@ -141,14 +142,43 @@ impl Host {
             .map(|f| (f.name.clone(), f.value.clone()))
             .collect();
         let policy = Arc::new(HttpPolicy::resolve(&manifest.http, &pairs));
+        let files = resolve_files_root(&manifest, &config).map(|root| root.map(Arc::new));
         Ok(Extension {
             manifest,
             config,
             component,
             policy,
+            files,
             host: self.clone(),
         })
     }
+}
+
+/// Resolves the `[files]` root: the config value, with a leading `~/` expanded.
+/// A missing or unusable root is kept as an error so each call can report it.
+fn resolve_files_root(manifest: &Manifest, config: &[Field]) -> Option<Result<FileRoot, String>> {
+    let rule = manifest.files.as_ref()?;
+    let value = config
+        .iter()
+        .find(|f| f.name == rule.root_config)
+        .map(|f| f.value.as_str());
+    let Some(value) = value else {
+        return Some(Err(format!("config key '{}' is missing", rule.root_config)));
+    };
+    let path = match value.strip_prefix("~/") {
+        Some(rest) => match dirs::home_dir() {
+            Some(home) => home.join(rest),
+            None => return Some(Err("cannot determine the home folder".to_owned())),
+        },
+        None => PathBuf::from(value),
+    };
+    if !path.is_absolute() {
+        return Some(Err(format!(
+            "'{}' must be an absolute path",
+            rule.root_config
+        )));
+    }
+    Some(FileRoot::new(&path))
 }
 
 fn spawn_epoch_ticker(shared: Weak<Shared>) {
@@ -191,6 +221,7 @@ pub struct Extension {
     pub config: Vec<Field>,
     component: Component,
     policy: Arc<HttpPolicy>,
+    files: Option<Result<Arc<FileRoot>, String>>,
     host: Host,
 }
 
@@ -202,6 +233,7 @@ impl Extension {
             capabilities: self.manifest.capabilities.clone(),
             policy: self.policy.clone(),
             storage: Storage::new(shared.data_root.join(&self.manifest.id)),
+            files: self.files.clone(),
             ports: shared.ports.clone(),
             wasi: WasiCtx::builder().build(),
             table: ResourceTable::new(),
@@ -229,8 +261,22 @@ impl Extension {
         Ok(Instance { store, bindings })
     }
 
-    pub(crate) fn init_event(&self) -> Event {
-        Event::Init(self.config.clone())
+    /// Read-only access to the extension's files root, for the UI (images).
+    pub fn file_reader(&self) -> Option<FileReader> {
+        match &self.files {
+            Some(Ok(root)) => Some(FileReader::new(root.clone())),
+            _ => None,
+        }
+    }
+
+    pub fn init_event(&self) -> Event {
+        let offset = chrono::Local::now().offset().local_minus_utc();
+        let mut fields = self.config.clone();
+        fields.push(Field {
+            name: "host.utc_offset_secs".to_owned(),
+            value: offset.to_string(),
+        });
+        Event::Init(fields)
     }
 }
 

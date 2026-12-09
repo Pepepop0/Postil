@@ -7,8 +7,8 @@ pub use drag::{Drag, DragKind, Metrics, PixelRect};
 pub use persist::{Layout, LoadedLayout, Placement, load_layout, save_layout};
 
 pub const COLUMNS: u32 = 12;
-pub const DEFAULT_W: u32 = 4;
-pub const DEFAULT_H: u32 = 3;
+pub const DEFAULT_W: u32 = 6;
+pub const DEFAULT_H: u32 = 7;
 pub const MIN_W: u32 = 2;
 pub const MIN_H: u32 = 2;
 /// Bounds every row index so hand-edited layouts cannot overflow or stall the placement scan.

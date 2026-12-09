@@ -1,37 +1,109 @@
-package postil:ext@1.0.0;
+package postil:ext@2.0.0;
 
+// Contract between the Postil host and WASM extensions.
+// Colors are ids of a closed palette: vermelho, laranja, amarelo, verde, azul, roxo, rosa, cinza.
 interface types {
   record field { name: string, value: string }
 
-  record item {
-    title: string,
-    subtitle: option<string>,
-    badge: option<string>,
-    url: option<string>,
-    action: option<string>,
+  // A clickable button. In `card.buttons`/`buttons` a click sends `action(id)`.
+  // `drop-target`: an item dropped on it sends `dropped{target: id, position: onto}`.
+  record button {
+    id: string,
+    label: string,
+    active: bool,
+    color: option<string>,
+    drop-target: bool,
   }
 
-  record markdown-doc { source: string, editable: bool }
+  // A list row. Click: when `url` is set the host opens it (http/https only) and sends nothing;
+  // otherwise it sends `item-clicked(id)`. Right click opens `menu`; the chosen entry sends
+  // `item-menu{name: item id, value: button id}`.
+  record item {
+    id: string,
+    title: string,
+    subtitle: option<string>,
+    meta: option<string>,
+    badge: option<string>,
+    url: option<string>,
+    color: option<string>,
+    pinned: bool,
+    selected: bool,
+    menu: list<button>,
+  }
+
+  // `reorderable`: rows can be dragged; a drop sends `dropped`.
+  record items-spec { items: list<item>, reorderable: bool }
+
+  // `editable`: host-side live-styled editor; edits are sent as `text-changed(full text)`
+  // (debounced 500 ms, and on blur). `toggle-action`: action sent on Ctrl+E.
+  // `images`: relative image paths resolve through the extension's files root; http(s) urls
+  // are never fetched and paths containing `..` are rejected.
+  record markdown-doc {
+    source: string,
+    editable: bool,
+    toggle-action: option<string>,
+    images: bool,
+  }
+
   record metric { label: string, value: string }
   record form-spec { fields: list<string>, submit-label: string }
 
-  variant component {
-    text(string),
-    markdown(markdown-doc),
-    metric(metric),
-    items(list<item>),
-    form(form-spec),
+  // The host owns the text while the user types: `value` is applied only when it differs from
+  // the last value the host sent. Every change sends `input-changed{name: id, value}`;
+  // Enter sends `input-submitted{name: id, value}`.
+  enum input-style { normal, title, search }
+  record input-spec {
+    id: string,
+    value: string,
+    placeholder: string,
+    style: input-style,
+    autofocus: bool,
   }
 
-  record button { id: string, label: string }
-  record card { title: string, body: list<component>, buttons: list<button> }
+  variant component {
+    text(string),
+    heading(string),
+    markdown(markdown-doc),
+    metric(metric),
+    items(items-spec),
+    form(form-spec),
+    input(input-spec),
+    buttons(list<button>),
+  }
+
+  // `keys`: lowercase, '+' separated, modifiers ctrl|shift|alt then a key name
+  // (a-z, 0-9, enter, escape, up, down, left, right, delete, tab, f1-f12).
+  // Fires when the card is focused and no focused text widget consumed the key.
+  record shortcut { keys: string, action: string }
+
+  record card {
+    title: string,
+    body: list<component>,
+    buttons: list<button>,
+    shortcuts: list<shortcut>,
+  }
+
+  // `item`: dragged item id. `target`: an item id (before/after) or a button id (onto).
+  enum drop-position { before, after, onto }
+  record drop { item: string, target: string, position: drop-position }
+
+  // A pasted binary (image). `path` is relative to the files root; the host picks a
+  // unique name `anexos/img-<unix-ms>-<n>.<ext>` and keeps the clipboard's native format.
+  record asset { path: string, data: list<u8> }
 
   variant event {
+    // Config fields plus the reserved `host.utc_offset_secs` (local UTC offset in seconds).
     init(list<field>),
     refresh,
     action(string),
     text-changed(string),
+    input-changed(field),
+    input-submitted(field),
     submitted(list<field>),
+    item-clicked(string),
+    item-menu(field),
+    dropped(drop),
+    asset-pasted(asset),
   }
 }
 
@@ -40,10 +112,25 @@ interface host {
 
   record http-response { status: u16, body: list<u8> }
 
+  // `modified`: seconds since the Unix epoch.
+  record file-entry { name: string, is-dir: bool, modified: u64, size: u64 }
+
   http-get: func(url: string, headers: list<field>) -> result<http-response, string>;
   storage-read: func(name: string) -> result<option<list<u8>>, string>;
   storage-write: func(name: string, data: list<u8>) -> result<_, string>;
   open-url: func(url: string) -> result<_, string>;
+
+  // Files capability: paths are relative to one root chosen by the manifest `[files]` table.
+  // `files-list("")` lists the root (non-recursive, dot-entries included, temp files hidden).
+  // `files-read` returns none when absent; reads and writes are capped at 20 MiB.
+  // `files-write` is atomic and creates parent folders. `files-rename` never overwrites.
+  // `files-delete` removes a file or an empty folder. `files-mkdir` is idempotent and recursive.
+  files-list: func(dir: string) -> result<list<file-entry>, string>;
+  files-read: func(path: string) -> result<option<list<u8>>, string>;
+  files-write: func(path: string, data: list<u8>) -> result<_, string>;
+  files-delete: func(path: string) -> result<_, string>;
+  files-rename: func(source: string, target: string) -> result<_, string>;
+  files-mkdir: func(path: string) -> result<_, string>;
 }
 
 world extension {

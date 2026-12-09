@@ -1,7 +1,36 @@
-//! Hand-written text editor: buffer model plus the GPUI view (no IME, no selection).
+//! Hand-written text editor. The buffer, history, formatting, tables and live styling are
+//! pure modules; `view` and its siblings are the thin GPUI layer over them (no IME).
 
 mod buffer;
+mod commands;
+mod edit;
+mod format;
+mod history;
+mod inline;
+mod keys;
+mod layout;
+mod line;
+mod motion;
+mod mouse;
+mod paint;
+mod prefix;
+mod style;
+mod table;
+mod table_nav;
+mod toolbar;
 mod view;
 
-pub use buffer::TextBuffer;
-pub use view::{DEBOUNCE, EditorEvent, EditorInit, EditorMode, TextEditor};
+pub use buffer::{Motion, TextBuffer};
+pub use commands::Format;
+pub use edit::Edit;
+pub use format::{
+    LineFormat, cycle_heading, enter, heading_level, link, toggle_checkbox, toggle_lines, wrap,
+};
+pub use history::GROUP_PAUSE;
+pub use motion::{word_left, word_range, word_right};
+pub use style::{
+    LineKind, LineStyle, Look, Projection, StyleCache, StyleSpan, style_document, style_line,
+};
+pub use table::align as align_table;
+pub use table_nav::{Step, enter as table_enter, in_table, insert_template, tab as table_tab};
+pub use view::{DEBOUNCE, EditorEvent, EditorInit, EditorLook, EditorMode, TextEditor};

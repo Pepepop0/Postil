@@ -1,6 +1,6 @@
 //! Pure GitLab logic: request URL building and response mapping.
 
-use postil_sdk::{Button, Card, Component, Item, percent_encode};
+use postil_sdk::{Button, Card, Component, Item, ItemsSpec, percent_encode};
 use serde::Deserialize;
 
 const PER_PAGE: u32 = 20;
@@ -80,11 +80,16 @@ fn to_item(entry: Entry, marker: char, badge: Option<&str>) -> Item {
     );
     let badge = if entry.draft { Some("Draft") } else { badge };
     Item {
+        id: entry.web_url.clone(),
         title: entry.title,
         subtitle: Some(subtitle),
+        meta: None,
         badge: badge.map(str::to_owned),
         url: Some(entry.web_url),
-        action: None,
+        color: None,
+        pinned: false,
+        selected: false,
+        menu: Vec::new(),
     }
 }
 
@@ -111,18 +116,29 @@ pub fn merge_unique(mut items: Vec<Item>, extra: Vec<Item>) -> Vec<Item> {
     items
 }
 
+fn items_spec(items: Vec<Item>) -> ItemsSpec {
+    ItemsSpec {
+        items,
+        reorderable: false,
+    }
+}
+
 pub fn card(merge_requests: Vec<Item>, issues: Vec<Item>) -> Card {
     Card {
         title: "GitLab".to_owned(),
         body: vec![
             Component::Text("Merge requests".to_owned()),
-            Component::Items(merge_requests),
+            Component::Items(items_spec(merge_requests)),
             Component::Text("Issues".to_owned()),
-            Component::Items(issues),
+            Component::Items(items_spec(issues)),
         ],
         buttons: vec![Button {
             id: "refresh".to_owned(),
             label: "Atualizar".to_owned(),
+            active: false,
+            color: None,
+            drop_target: false,
         }],
+        shortcuts: Vec::new(),
     }
 }

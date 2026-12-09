@@ -1,51 +1,56 @@
-//! Single-note extension: one markdown note stored in `note.md`.
+//! Notes extension: one markdown file per note under the user's notes folder, with folders,
+//! colors, pins, search, an archive and manual ordering kept in `.postil-notes.json`.
+//!
+//! The logic lives in `App` over the `Files` port, so it runs natively in tests; the wasm glue
+//! below binds it to the host.
 
 use std::cell::RefCell;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use postil_sdk::{Card, Event, Guest, export, host};
+use postil_sdk::{Card, Event, Guest, export};
 
-mod view;
+mod app;
+mod clock;
+mod detail_events;
+mod files;
+mod folders;
+mod ids;
+mod list_events;
+mod listing;
+mod meta;
+mod names;
+mod ops;
+mod record;
+mod scan;
+mod store;
+mod text;
+mod view_archive;
+mod view_common;
+mod view_detail;
+mod view_item;
+mod view_list;
 
-const NOTE_FILE: &str = "note.md";
-
-#[derive(Default)]
-struct State {
-    source: String,
-    editing: bool,
-}
+pub use app::App;
+pub use files::{Entry, Files, HostFiles};
 
 thread_local! {
-    static STATE: RefCell<State> = RefCell::new(State::default());
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 struct Notes;
 
-fn load() -> Result<String, String> {
-    let data = host::storage_read(NOTE_FILE)?;
-    data.map_or(Ok(String::new()), |bytes| {
-        String::from_utf8(bytes).map_err(|error| format!("note.md is not valid UTF-8: {error}"))
-    })
-}
-
-fn handle(state: &mut State, event: Event) -> Result<(), String> {
-    match event {
-        Event::Init(_) => state.source = load()?,
-        Event::Action(id) if id == view::TOGGLE_EDIT => state.editing = !state.editing,
-        Event::TextChanged(text) => {
-            host::storage_write(NOTE_FILE, text.as_bytes())?;
-            state.source = text;
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
 impl Guest for Notes {
     fn update(event: Event) -> Result<Card, String> {
-        STATE.with(|state| {
-            let mut state = state.borrow_mut();
-            handle(&mut state, event)?;
-            Ok(view::card(&state.source, state.editing))
+        APP.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let app = slot.get_or_insert_with(|| App::new(Box::new(HostFiles), Box::new(unix_now)));
+            app.update(event)
         })
     }
 }

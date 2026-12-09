@@ -1,7 +1,10 @@
 id = "fixture"
 title = "Fixture"
-sdk = 1
-capabilities = ["http", "storage", "open_url"]
+sdk = 2
+capabilities = ["http", "storage", "open_url", "files"]
+
+[files]
+root_config = "files_dir"
 
 [[http]]
 host_config = "base_url"

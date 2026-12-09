@@ -1,17 +1,18 @@
 //! One card: title bar (drag to move), body and the resize handle.
 
 use gpui::prelude::FluentBuilder;
-use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement, Rgba, SharedString, StatefulInteractiveElement, Styled, div, px,
-};
-use postil_host::Command;
+use std::rc::Rc;
 
 use super::card::CardState;
 use super::hub::{DragStart, Hub};
-use crate::grid::{DragKind, PixelRect};
-use crate::render::{BodyCtx, button, render_buttons, render_components};
+use crate::grid::{DragKind, PixelRect, Rect};
+use crate::render::{CommandSink, matching_action};
 use crate::theme;
+use gpui::{
+    AnyElement, App, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, ParentElement, Rgba, SharedString, Styled, Window, div, px,
+};
+use postil_host::{Command, Event, Shortcut};
 
 impl Hub {
     pub fn render_card(
@@ -22,6 +23,11 @@ impl Hub {
     ) -> AnyElement {
         let accent = theme::card_accent(&card.id);
         let (fill, outline) = self.card_colors(card);
+        let shortcuts = card
+            .last_good
+            .as_ref()
+            .map(|last| last.shortcuts.clone())
+            .unwrap_or_default();
         div()
             .id(element_id("card", &card.id))
             .absolute()
@@ -36,12 +42,17 @@ impl Hub {
             .border_color(outline)
             .rounded(px(theme::RADIUS_CARD))
             .overflow_hidden()
+            .when_some(card.focus.as_ref(), |el, focus| el.track_focus(focus))
+            .on_mouse_down(MouseButton::Left, focus_on_click(card.focus.clone()))
+            .when(!shortcuts.is_empty(), |el| {
+                el.on_key_down(shortcut_listener(shortcuts, card.sink.clone()))
+            })
             .when(card.error.is_none(), |card_el| {
                 card_el.child(div().absolute().size_full().bg(theme::tint(accent, 0.07)))
             })
             .child(accent_bar(accent))
             .child(self.title_bar(card, cx))
-            .child(body(card))
+            .child(self.card_body(card, cx))
             .child(self.resize_handle(card, cx))
             .into_any_element()
     }
@@ -52,7 +63,7 @@ impl Hub {
             Some(_) => (theme::danger_fill(), theme::danger_border()),
             None => (theme::surface(), theme::border()),
         };
-        if !self.dragging(&card.id) {
+        if !self.moving(&card.id) {
             return (fill, outline);
         }
         let blocked = !self.drop_is_free(&card.id);
@@ -131,6 +142,31 @@ impl Hub {
             )
     }
 
+    /// Outline of the proposed size: accent when the drop is free, danger when it would collide.
+    pub fn render_resize_ghost(&self, rect: Rect) -> AnyElement {
+        let bounds = self.metrics.bounds(&rect);
+        let free = self
+            .active_drag
+            .as_ref()
+            .is_none_or(|active| self.grid.is_free(&active.drag.id, &rect));
+        let color = if free {
+            theme::accent()
+        } else {
+            theme::danger()
+        };
+        div()
+            .absolute()
+            .left(px(bounds.left))
+            .top(px(bounds.top))
+            .w(px(bounds.width))
+            .h(px(bounds.height))
+            .border_1()
+            .border_color(color)
+            .bg(theme::tint(color, 0.10))
+            .rounded(px(theme::RADIUS_CARD))
+            .into_any_element()
+    }
+
     fn drop_is_free(&self, id: &str) -> bool {
         self.display_rect(id)
             .is_none_or(|rect| self.grid.is_free(id, &rect))
@@ -148,52 +184,35 @@ fn accent_bar(accent: Rgba) -> impl IntoElement {
         .bg(accent)
 }
 
-fn body(card: &CardState) -> impl IntoElement {
-    let ctx = BodyCtx {
-        scope: &card.id,
-        sink: card.sink.clone(),
-        widgets: &card.widgets,
-    };
-    let mut content = Vec::new();
-    if let Some(error) = &card.error {
-        content.push(error_banner(card, error));
-    }
-    if let Some(last) = &card.last_good {
-        content.extend(render_components(&last.body, &ctx));
-        content.extend(render_buttons(&last.buttons, &ctx));
-    }
-    div()
-        .id(element_id("body", &card.id))
-        .flex_1()
-        .min_h(px(0.0))
-        .overflow_y_scroll()
-        .px(px(theme::CARD_PAD_X))
-        .py(px(theme::CARD_PAD_Y))
-        .flex()
-        .flex_col()
-        .gap(px(theme::LIST_GAP))
-        .text_size(px(theme::TEXT_SIZE))
-        .text_color(theme::text())
-        .children(content)
-}
-
-fn error_banner(card: &CardState, message: &str) -> AnyElement {
-    let banner = div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .child(div().text_color(theme::danger()).child(message.to_string()));
-    let Some(sink) = card.sink.clone() else {
-        return banner.into_any_element();
-    };
-    let reload = button(
-        element_id("reload", &card.id),
-        "Recarregar",
-        move |_, _, _| sink.send(Command::Reload),
-    );
-    banner.child(div().flex().child(reload)).into_any_element()
-}
-
-fn element_id(kind: &str, card_id: &str) -> SharedString {
+pub(super) fn element_id(kind: &str, card_id: &str) -> SharedString {
     format!("{kind}-{card_id}").into()
+}
+
+/// Focuses the card unless a widget inside it (an editor) already took the click.
+fn focus_on_click(
+    focus: Option<FocusHandle>,
+) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    move |_, window, cx| {
+        let Some(focus) = &focus else {
+            return;
+        };
+        if !focus.contains_focused(window, cx) {
+            window.focus(focus);
+        }
+    }
+}
+
+/// Fires the matching shortcut action unless a focused text widget stopped the key.
+fn shortcut_listener(
+    shortcuts: Vec<Shortcut>,
+    sink: Option<Rc<dyn CommandSink>>,
+) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+    move |event, _, cx| {
+        let (Some(sink), Some(action)) = (&sink, matching_action(&shortcuts, &event.keystroke))
+        else {
+            return;
+        };
+        sink.send(Command::Event(Event::Action(action.to_string())));
+        cx.stop_propagation();
+    }
 }

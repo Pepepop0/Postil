@@ -17,17 +17,20 @@ fn maps_merge_requests_and_issues() {
     assert_eq!(card.title, "GitLab");
     assert!(matches!(&card.body[0], Component::Text(t) if t == "Merge requests"));
     assert!(matches!(&card.body[2], Component::Text(t) if t == "Issues"));
-    let Component::Items(mrs) = &card.body[1] else {
+    let Component::Items(spec) = &card.body[1] else {
         panic!("expected items");
     };
+    let mrs = &spec.items;
     assert_eq!(mrs.len(), 3);
     assert_eq!(mrs[0].subtitle.as_deref(), Some("acme/app!7"));
     assert_eq!(mrs[0].badge, None);
+    assert_eq!(mrs[0].id, mrs[0].url.clone().unwrap());
     assert_eq!(mrs[1].badge.as_deref(), Some("Draft"));
     assert_eq!(mrs[2].badge.as_deref(), Some("Review"));
-    let Component::Items(issues) = &card.body[3] else {
+    let Component::Items(spec) = &card.body[3] else {
         panic!("expected items");
     };
+    let issues = &spec.items;
     assert_eq!(issues[0].subtitle.as_deref(), Some("acme/app#12"));
     assert_eq!(
         issues[0].url.as_deref(),

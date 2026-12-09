@@ -1,4 +1,8 @@
 id = "notes"
-title = "Notes"
-sdk = 1
-capabilities = ["storage"]
+title = "Notas"
+sdk = 2
+refresh_secs = 30
+capabilities = ["files"]
+
+[files]
+root_config = "notes_dir"

@@ -1,43 +1,6 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::time::Duration;
+//! The plain text editor, links and accents.
 
-use gpui::{ClipboardItem, Entity, TestAppContext, VisualContext, VisualTestContext};
-use postil_app::render::markdown::{Block, TextKind, parse};
-use postil_app::render::{
-    DEBOUNCE, EditorEvent, EditorInit, EditorMode, TextBuffer, TextEditor, openable,
-};
-
-fn editor_window(
-    cx: &mut TestAppContext,
-    mode: EditorMode,
-) -> (Entity<TextEditor>, &mut VisualTestContext) {
-    let (editor, cx) =
-        cx.add_window_view(|window, cx| TextEditor::new(EditorInit { text: "", mode }, window, cx));
-    // Focus-change listeners (blur) only fire while the window is active.
-    cx.update(|window, _| window.activate_window());
-    cx.run_until_parked();
-    (editor, cx)
-}
-
-fn collect_events(
-    editor: &Entity<TextEditor>,
-    cx: &mut VisualTestContext,
-) -> Rc<RefCell<Vec<EditorEvent>>> {
-    let events = Rc::new(RefCell::new(Vec::new()));
-    let sink = events.clone();
-    cx.update(|_, app| {
-        app.subscribe(editor, move |_, event: &EditorEvent, _| {
-            sink.borrow_mut().push(event.clone())
-        })
-        .detach()
-    });
-    events
-}
-
-fn state(editor: &Entity<TextEditor>, cx: &mut VisualTestContext) -> (String, usize) {
-    editor.read_with(cx, |e, _| (e.text().to_string(), e.cursor()))
-}
+use super::support::*;
 
 #[gpui::test]
 fn note_editor_handles_typing_backspace_arrows_paste(cx: &mut TestAppContext) {
@@ -92,21 +55,33 @@ fn editor_reports_changes_after_debounce_and_on_blur(cx: &mut TestAppContext) {
     cx.executor()
         .advance_clock(DEBOUNCE - Duration::from_millis(10));
     assert!(
-        events.borrow().is_empty(),
+        changed(&events).is_empty(),
         "debounce restarts on every edit"
     );
 
     cx.executor().advance_clock(Duration::from_millis(10));
-    assert_eq!(*events.borrow(), [EditorEvent::Changed("ab".into())]);
+    assert_eq!(changed(&events), ["ab"]);
 
     cx.simulate_keystrokes("c");
     cx.update(|window, _| window.blur());
     cx.run_until_parked();
+    assert_eq!(changed(&events), ["ab", "abc"]);
+
+    // Every edit is also reported at once.
+    let edited: Vec<EditorEvent> = events
+        .borrow()
+        .iter()
+        .filter(|e| matches!(e, EditorEvent::Edited(_)))
+        .cloned()
+        .collect();
     assert_eq!(
-        events.borrow().last(),
-        Some(&EditorEvent::Changed("abc".into()))
+        edited,
+        [
+            EditorEvent::Edited("a".into()),
+            EditorEvent::Edited("ab".into()),
+            EditorEvent::Edited("abc".into())
+        ]
     );
-    assert_eq!(events.borrow().len(), 2);
 }
 
 #[gpui::test]
@@ -123,62 +98,18 @@ fn single_line_editor_ignores_enter_and_flattens_paste(cx: &mut TestAppContext) 
 #[test]
 fn text_buffer_vertical_moves_keep_preferred_column() {
     let mut buffer = TextBuffer::new("abcdef\nÿ\nabcdef");
-    buffer.move_up();
-    buffer.move_up();
+    buffer.move_by(Motion::Up);
+    buffer.move_by(Motion::Up);
     // Cursor was at column 6 of the last line; the short middle line cannot hold it.
-    buffer.move_down();
-    buffer.move_down();
+    buffer.move_by(Motion::Down);
+    buffer.move_by(Motion::Down);
     assert_eq!(buffer.cursor(), buffer.text().len());
 
     let mut buffer = TextBuffer::new("abcdef\nÿ\nabcdef");
-    buffer.move_up();
+    buffer.move_by(Motion::Up);
     assert_eq!(buffer.cursor(), "abcdef\nÿ".len());
-    buffer.move_up();
+    buffer.move_by(Motion::Up);
     assert_eq!(buffer.cursor(), "abcdef".len());
-}
-
-#[test]
-fn markdown_shows_raw_html_as_text() {
-    let blocks = parse("<script>alert(1)</script>\n\nhello <b>bold</b> world");
-
-    let texts: Vec<&str> = blocks
-        .iter()
-        .filter_map(|b| match b {
-            Block::Text(t) => Some(t.text.as_str()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        texts,
-        ["<script>alert(1)</script>", "hello <b>bold</b> world"]
-    );
-}
-
-#[test]
-fn markdown_builds_headings_lists_and_links() {
-    let blocks = parse("# Title\n\n- one\n- **two** [x](https://e.com)\n\n1. first\n\n`c`");
-
-    let Block::Text(heading) = &blocks[0] else {
-        panic!("{blocks:?}")
-    };
-    assert_eq!(heading.kind, TextKind::Heading(1));
-    let Block::Text(second) = &blocks[2] else {
-        panic!("{blocks:?}")
-    };
-    assert_eq!(second.text, "two x");
-    assert_eq!(second.spans[0].range, 0..3);
-    assert!(second.spans[0].style.bold);
-    assert_eq!(second.spans[1].link.as_deref(), Some("https://e.com"));
-    let Block::Text(ordered) = &blocks[3] else {
-        panic!("{blocks:?}")
-    };
-    assert_eq!(
-        ordered.kind,
-        TextKind::ListItem {
-            depth: 0,
-            marker: "1.".into()
-        }
-    );
 }
 
 #[test]
@@ -195,20 +126,6 @@ fn only_http_and_https_links_are_openable() {
     ] {
         assert!(openable(bad).is_none(), "{bad}");
     }
-}
-
-#[test]
-fn markdown_marks_blockquote_paragraphs() {
-    let blocks = parse("> quoted\n\nplain");
-
-    let quotes: Vec<(bool, &str)> = blocks
-        .iter()
-        .filter_map(|b| match b {
-            Block::Text(t) => Some((t.quote, t.text.as_str())),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(quotes, [(true, "quoted"), (false, "plain")]);
 }
 
 #[test]

@@ -1,1 +1,5 @@
-# Notes needs no configuration.
+# Folder that holds one .md file per note (created when missing).
+notes_dir = "~/Documentos/PostilNotas"
+
+# Open notes in reading mode instead of editing mode.
+# open_formatted = true

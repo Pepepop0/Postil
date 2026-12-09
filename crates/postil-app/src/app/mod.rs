@@ -1,8 +1,12 @@
 //! The app shell: window, card state, worker wiring and the draggable grid.
 
+mod body;
 mod card;
+mod cardui;
 mod frame;
 mod hub;
+mod inputs;
+mod menu;
 mod startup;
 mod view;
 mod widgets;

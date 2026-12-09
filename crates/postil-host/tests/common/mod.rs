@@ -102,7 +102,7 @@ pub fn run_action(fakes: &Fakes, config: &str, action: &str) -> Result<Card, Cal
 }
 
 fn extension_init(extension: &postil_host::Extension) -> Event {
-    Event::Init(extension.config.clone())
+    extension.init_event()
 }
 
 pub fn card_text(card: &Card) -> String {

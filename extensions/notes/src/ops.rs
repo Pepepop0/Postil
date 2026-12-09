@@ -1,0 +1,208 @@
+//! Operations on notes. The `.md` file changes first, then the cache, then the metadata.
+
+use crate::meta::NoteMeta;
+use crate::names::{UNTITLED, file_name, join, sanitize_title, unique_name};
+use crate::record::Rec;
+use crate::store::{ARCHIVE_DIR, Store};
+use crate::text::is_blank;
+
+const ASSET_DIR: &str = "anexos/";
+
+impl Store {
+    /// Creates an empty note named `Sem título`; returns its file name.
+    pub fn create_note(&mut self, folder: Option<&str>) -> Result<String, String> {
+        let stem = unique_name(UNTITLED, &|s| self.notes.contains_key(&file_name(s)));
+        let file = file_name(&stem);
+        self.files.write(&file, b"")?;
+        let now = self.now();
+        let top = self
+            .notes
+            .values()
+            .map(|rec| rec.meta.order)
+            .min()
+            .unwrap_or(0);
+        let meta = NoteMeta {
+            created: now,
+            folder: folder.map(str::to_owned),
+            order: top.saturating_sub(1),
+            ..NoteMeta::default()
+        };
+        self.notes.insert(
+            file.clone(),
+            Rec::new(file.clone(), String::new(), now, meta),
+        );
+        self.persist();
+        Ok(file)
+    }
+
+    /// Writes the text of a note (creating the record when the note vanished from the cache).
+    pub fn save_text(&mut self, file: &str, text: &str) -> Result<(), String> {
+        self.files.write(file, text.as_bytes())?;
+        let now = self.now();
+        if let Some(rec) = self.notes.get_mut(file) {
+            rec.set_body(text.to_owned());
+            rec.modified = now;
+            rec.stamp = None;
+            return Ok(());
+        }
+        let meta = NoteMeta {
+            created: now,
+            ..NoteMeta::default()
+        };
+        self.notes.insert(
+            file.to_owned(),
+            Rec::new(file.to_owned(), text.to_owned(), now, meta),
+        );
+        self.persist();
+        Ok(())
+    }
+
+    /// Reads a note from disk into the cache and returns its text.
+    pub fn reload(&mut self, file: &str) -> Result<String, String> {
+        let Some(bytes) = self.files.read(file)? else {
+            self.notes.remove(file);
+            return Err(format!("A nota {file} não existe mais."));
+        };
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        if let Some(rec) = self.notes.get_mut(file) {
+            rec.set_body(text.clone());
+            rec.stamp = None;
+        }
+        Ok(text)
+    }
+
+    /// Renames the note after `title` (sanitised, with a numeric suffix on collision).
+    /// Returns the new file name.
+    pub fn rename_note(&mut self, file: &str, title: &str) -> Result<String, String> {
+        let stem = unique_name(&sanitize_title(title), &|s| {
+            let candidate = file_name(s);
+            candidate != file && self.notes.contains_key(&candidate)
+        });
+        let target = file_name(&stem);
+        if target == file {
+            return Ok(target);
+        }
+        let mut rec = self
+            .notes
+            .remove(file)
+            .ok_or_else(|| format!("Nota desconhecida: {file}"))?;
+        if let Err(error) = self.files.rename(file, &target) {
+            self.notes.insert(file.to_owned(), rec);
+            return Err(error);
+        }
+        rec.set_file(target.clone());
+        self.notes.insert(target.clone(), rec);
+        self.persist();
+        Ok(target)
+    }
+
+    pub fn set_pinned(&mut self, file: &str, pinned: bool) -> Result<(), String> {
+        self.note_mut(file)?.meta.pinned = pinned;
+        self.persist();
+        Ok(())
+    }
+
+    pub fn set_color(&mut self, file: &str, color: Option<&str>) -> Result<(), String> {
+        self.note_mut(file)?.meta.color = color.map(str::to_owned);
+        self.persist();
+        Ok(())
+    }
+
+    pub fn set_folder(&mut self, file: &str, folder: Option<&str>) -> Result<(), String> {
+        if let Some(id) = folder {
+            self.folder(id)?;
+        }
+        self.note_mut(file)?.meta.folder = folder.map(str::to_owned);
+        self.persist();
+        Ok(())
+    }
+
+    /// Deletes a blank note, archives a note with text.
+    pub fn delete_note(&mut self, file: &str) -> Result<(), String> {
+        let text = self.files.read(file)?;
+        let Some(text) = text else {
+            self.notes.remove(file);
+            self.persist();
+            return Ok(());
+        };
+        if is_blank(&String::from_utf8_lossy(&text)) {
+            self.files.delete(file)?;
+            self.notes.remove(file);
+            self.persist();
+            return Ok(());
+        }
+        self.archive_note(file)
+    }
+
+    fn archive_note(&mut self, file: &str) -> Result<(), String> {
+        let stem = crate::names::stem(file);
+        let name = file_name(&unique_name(stem, &|s| {
+            self.archive.contains_key(&file_name(s))
+        }));
+        self.files.mkdir(ARCHIVE_DIR)?;
+        self.files.rename(file, &join(ARCHIVE_DIR, &name))?;
+        if let Some(mut rec) = self.notes.remove(file) {
+            rec.set_file(name.clone());
+            self.archive.insert(name, rec);
+        }
+        self.persist();
+        Ok(())
+    }
+
+    /// Moves an archived note back to the root; returns its new file name.
+    pub fn restore(&mut self, file: &str) -> Result<String, String> {
+        let stem = crate::names::stem(file);
+        let name = file_name(&unique_name(stem, &|s| {
+            self.notes.contains_key(&file_name(s))
+        }));
+        self.files.rename(&join(ARCHIVE_DIR, file), &name)?;
+        if let Some(mut rec) = self.archive.remove(file) {
+            rec.set_file(name.clone());
+            if rec
+                .meta
+                .folder
+                .as_deref()
+                .is_some_and(|id| self.folder(id).is_err())
+            {
+                rec.meta.folder = None;
+            }
+            self.notes.insert(name.clone(), rec);
+        }
+        self.persist();
+        Ok(name)
+    }
+
+    pub fn delete_forever(&mut self, file: &str) -> Result<(), String> {
+        self.files.delete(&join(ARCHIVE_DIR, file))?;
+        self.archive.remove(file);
+        self.persist();
+        Ok(())
+    }
+
+    pub fn empty_archive(&mut self) -> Result<(), String> {
+        let files: Vec<String> = self.archive.keys().cloned().collect();
+        for file in files {
+            if let Err(error) = self.files.delete(&join(ARCHIVE_DIR, &file)) {
+                self.persist();
+                return Err(error);
+            }
+            self.archive.remove(&file);
+        }
+        self.persist();
+        Ok(())
+    }
+
+    /// Stores a pasted attachment under `anexos/`.
+    pub fn save_asset(&self, path: &str, data: &[u8]) -> Result<(), String> {
+        if !path.starts_with(ASSET_DIR) {
+            return Err(format!("Anexo fora de {ASSET_DIR}: {path}"));
+        }
+        self.files.write(path, data)
+    }
+
+    fn note_mut(&mut self, file: &str) -> Result<&mut Rec, String> {
+        self.notes
+            .get_mut(file)
+            .ok_or_else(|| format!("Nota desconhecida: {file}"))
+    }
+}

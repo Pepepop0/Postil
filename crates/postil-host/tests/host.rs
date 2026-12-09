@@ -19,13 +19,13 @@ fn loads_valid_and_skips_invalid_extensions() {
     let mismatch = install_extension_as(&root, "fixture", "wrong-folder", "");
     fs::write(
         mismatch.join("manifest.toml"),
-        "id = \"other\"\ntitle = \"x\"\nsdk = 1\n",
+        "id = \"other\"\ntitle = \"x\"\nsdk = 2\n",
     )
     .unwrap();
     let bad_sdk = install_extension_as(&root, "fixture", "bad-sdk", "");
     fs::write(
         bad_sdk.join("manifest.toml"),
-        "id = \"bad-sdk\"\ntitle = \"x\"\nsdk = 2\n",
+        "id = \"bad-sdk\"\ntitle = \"x\"\nsdk = 1\n",
     )
     .unwrap();
     let corrupt = install_extension_as(&root, "fixture", "corrupt", "");

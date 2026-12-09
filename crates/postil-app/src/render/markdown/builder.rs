@@ -1,58 +1,11 @@
-//! Markdown to a small block model. Pure: the GPUI side lives in `markdown_view`.
+//! Builds the block model from pulldown-cmark events.
 
-use std::ops::Range;
+use pulldown_cmark::{Alignment, Event, Tag, TagEnd};
 
-use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Block {
-    Text(TextBlock),
-    Code(String),
-    Rule,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TextKind {
-    Paragraph,
-    Heading(u8),
-    ListItem { depth: usize, marker: String },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TextBlock {
-    pub kind: TextKind,
-    pub quote: bool,
-    pub text: String,
-    pub spans: Vec<Span>,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SpanStyle {
-    pub bold: bool,
-    pub italic: bool,
-    pub code: bool,
-    pub strike: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Span {
-    pub range: Range<usize>,
-    pub style: SpanStyle,
-    pub link: Option<String>,
-}
-
-/// Raw HTML (block or inline) is kept as literal text, never interpreted.
-pub fn parse(source: &str) -> Vec<Block> {
-    let mut builder = Builder::default();
-    for event in Parser::new_ext(source, Options::ENABLE_STRIKETHROUGH) {
-        builder.event(event);
-    }
-    builder.flush();
-    builder.blocks
-}
+use super::{Align, Block, Span, SpanStyle, Table, TextBlock, TextKind};
 
 #[derive(Default)]
-struct Builder {
+pub struct Builder {
     blocks: Vec<Block>,
     current: Option<TextBlock>,
     code: Option<String>,
@@ -65,10 +18,19 @@ struct Builder {
     lists: Vec<Option<u64>>,
     pending_item: Option<TextKind>,
     quote_depth: u32,
+    table: Option<Table>,
+    row: Vec<TextBlock>,
+    /// Destination and alt text of the image being read.
+    image: Option<(String, String)>,
 }
 
 impl Builder {
-    fn event(&mut self, event: Event) {
+    pub fn finish(mut self) -> Vec<Block> {
+        self.flush();
+        self.blocks
+    }
+
+    pub fn event(&mut self, event: Event) {
         match event {
             Event::Start(tag) => self.start(tag),
             Event::End(tag) => self.end(tag),
@@ -114,6 +76,9 @@ impl Builder {
             Tag::Strong => self.bold_depth += 1,
             Tag::Strikethrough => self.strike_depth += 1,
             Tag::Link { dest_url, .. } => self.link = Some(dest_url.to_string()),
+            Tag::Image { dest_url, .. } => self.image = Some((dest_url.to_string(), String::new())),
+            Tag::Table(aligns) => self.start_table(&aligns),
+            Tag::TableCell => self.begin(TextKind::Paragraph),
             _ => {}
         }
         self.refresh_style();
@@ -137,6 +102,11 @@ impl Builder {
             TagEnd::Strong => self.bold_depth -= 1,
             TagEnd::Strikethrough => self.strike_depth -= 1,
             TagEnd::Link => self.link = None,
+            TagEnd::Image => self.end_image(),
+            TagEnd::Table => self.end_table(),
+            TagEnd::TableHead => self.end_head(),
+            TagEnd::TableRow => self.end_row(),
+            TagEnd::TableCell => self.end_cell(),
             _ => {}
         }
         self.refresh_style();
@@ -178,6 +148,10 @@ impl Builder {
     }
 
     fn text(&mut self, text: &str, style: SpanStyle) {
+        if let Some((_, alt)) = &mut self.image {
+            alt.push_str(text);
+            return;
+        }
         if let Some(code) = &mut self.code {
             code.push_str(text);
             return;
@@ -187,6 +161,12 @@ impl Builder {
         }
         let Some(block) = self.current.as_mut() else {
             return;
+        };
+        // A block starts at its first word: text after an image carries the space before it.
+        let text = if block.text.is_empty() {
+            text.trim_start()
+        } else {
+            text
         };
         let start = block.text.len();
         block.text.push_str(text);
@@ -199,6 +179,59 @@ impl Builder {
         }
     }
 
+    fn start_table(&mut self, aligns: &[Alignment]) {
+        self.flush();
+        let aligns = aligns.iter().map(|a| match a {
+            Alignment::Left => Some(Align::Left),
+            Alignment::Center => Some(Align::Center),
+            Alignment::Right => Some(Align::Right),
+            Alignment::None => None,
+        });
+        self.table = Some(Table {
+            aligns: aligns.collect(),
+            ..Table::default()
+        });
+    }
+
+    fn end_cell(&mut self) {
+        let cell = self.current.take().map(finish).unwrap_or_default();
+        self.row.push(cell);
+    }
+
+    fn end_head(&mut self) {
+        let head = std::mem::take(&mut self.row);
+        if let Some(table) = &mut self.table {
+            table.head = head;
+        }
+    }
+
+    fn end_row(&mut self) {
+        let row = std::mem::take(&mut self.row);
+        if let Some(table) = &mut self.table {
+            table.rows.push(row);
+        }
+    }
+
+    fn end_table(&mut self) {
+        if let Some(table) = self.table.take() {
+            self.blocks.push(Block::Table(table));
+        }
+    }
+
+    /// An image closes the paragraph before it and stands as a block; inside a table cell it
+    /// stays as its alt text.
+    fn end_image(&mut self) {
+        let Some((path, alt)) = self.image.take() else {
+            return;
+        };
+        if self.table.is_some() {
+            self.text(&alt, self.style);
+            return;
+        }
+        self.flush();
+        self.blocks.push(Block::Image { alt, path });
+    }
+
     fn end_code(&mut self) {
         if let Some(code) = self.code.take() {
             self.blocks
@@ -207,17 +240,22 @@ impl Builder {
     }
 
     fn flush(&mut self) {
-        let Some(mut block) = self.current.take() else {
+        let Some(block) = self.current.take().map(finish) else {
             return;
         };
-        let trimmed = block.text.trim_end().len();
-        block.text.truncate(trimmed);
-        block.spans.retain_mut(|span| {
-            span.range.end = span.range.end.min(trimmed);
-            span.range.start < span.range.end
-        });
         if !block.text.is_empty() {
             self.blocks.push(Block::Text(block));
         }
     }
+}
+
+/// Drops trailing whitespace and the spans that fell out of the text.
+fn finish(mut block: TextBlock) -> TextBlock {
+    let trimmed = block.text.trim_end().len();
+    block.text.truncate(trimmed);
+    block.spans.retain_mut(|span| {
+        span.range.end = span.range.end.min(trimmed);
+        span.range.start < span.range.end
+    });
+    block
 }

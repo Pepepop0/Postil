@@ -1,6 +1,7 @@
 //! Postil host: loads WASM extensions and brokers their access to the outside world.
 
 mod bindings;
+pub mod files;
 pub mod manifest;
 mod policy;
 pub mod ports;
@@ -11,7 +12,11 @@ mod storage;
 pub mod testing;
 mod worker;
 
-pub use bindings::{Button, Card, Component, Event, Field, FormSpec, Item, MarkdownDoc, Metric};
+pub use bindings::{
+    Asset, Button, Card, Component, Drop, DropPosition, Event, Field, FormSpec, InputSpec,
+    InputStyle, Item, ItemsSpec, MarkdownDoc, Metric, Shortcut,
+};
+pub use files::FileReader;
 pub use runtime::{CallError, Extension, Host, Instance, Limits, LoadError, LoadResult};
 pub use state::Ports;
 pub use worker::{Command, Update, Worker};

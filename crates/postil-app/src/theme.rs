@@ -2,7 +2,7 @@
 //!
 //! Flat graphite look: every layer is white with a low alpha over the window background.
 
-use gpui::{FontWeight, Rgba, rgba};
+use gpui::{App, FontWeight, Rgba, SharedString, rgba};
 
 pub const GRID_PADDING: f32 = 12.0;
 pub const GRID_GAP: f32 = 10.0;
@@ -35,17 +35,46 @@ pub const LABEL_TEXT_SIZE: f32 = 11.0;
 pub const CARD_TITLE_SIZE: f32 = 13.0;
 pub const BUTTON_TEXT_SIZE: f32 = 13.0;
 pub const METRIC_TEXT_SIZE: f32 = 32.0;
-pub const CODE_FONT: &str = "monospace";
+pub const CODE_FONT: &str = "Noto Sans Mono";
+
+/// Families with real bold faces as separate files. Variable fonts (Adwaita Sans, Cantarell)
+/// load as a single regular face in gpui, so they never get bold.
+const SANS_FAMILIES: [&str; 3] = ["Noto Sans", "DejaVu Sans", "Bitstream Vera Sans"];
+
+/// The UI font. gpui's default (".SystemUIFont") resolves to IBM Plex Sans; when that is not
+/// installed it falls back to a font looked up at regular weight, which drops every bold.
+pub fn font_family(cx: &App) -> SharedString {
+    let installed = cx.text_system().all_font_names();
+    let found = SANS_FAMILIES
+        .iter()
+        .find(|family| installed.iter().any(|name| name == *family));
+    SharedString::from(found.copied().unwrap_or(".SystemUIFont"))
+}
 
 pub const WEIGHT_SEMIBOLD: FontWeight = FontWeight(600.0);
 pub const WEIGHT_BOLD: FontWeight = FontWeight(700.0);
 pub const WEIGHT_HEADING_2: FontWeight = FontWeight(750.0);
 pub const WEIGHT_EXTRA_BOLD: FontWeight = FontWeight(800.0);
 
-/// Card accents: vermelho, laranja, amarelo, verde, azul, roxo, rosa, cinza.
-const PALETTE: [u32; 8] = [
-    0xf0606a, 0xf59e4b, 0xf4cf52, 0x4fcf8f, 0x5aa6ff, 0xb18cff, 0xf479b8, 0xa0a7b4,
+/// Card and item accents. The ids are the closed palette of the extension contract.
+const PALETTE: [(&str, u32); 8] = [
+    ("vermelho", 0xf0606a),
+    ("laranja", 0xf59e4b),
+    ("amarelo", 0xf4cf52),
+    ("verde", 0x4fcf8f),
+    ("azul", 0x5aa6ff),
+    ("roxo", 0xb18cff),
+    ("rosa", 0xf479b8),
+    ("cinza", 0xa0a7b4),
 ];
+
+/// The color of a palette id; `None` for unknown ids.
+pub fn palette_color(id: &str) -> Option<Rgba> {
+    PALETTE
+        .iter()
+        .find(|(name, _)| *name == id)
+        .map(|(_, rgb)| hex(*rgb))
+}
 
 fn hex(rgb: u32) -> Rgba {
     rgba(rgb << 8 | 0xff)
@@ -61,7 +90,7 @@ pub fn card_accent(id: &str) -> Rgba {
     let hash = id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
     });
-    hex(PALETTE[(hash % PALETTE.len() as u64) as usize])
+    hex(PALETTE[(hash % PALETTE.len() as u64) as usize].1)
 }
 
 pub fn background() -> Rgba {
@@ -170,4 +199,20 @@ pub fn list_marker() -> Rgba {
 
 pub fn caret() -> Rgba {
     hex(0xffffff)
+}
+
+pub const ITEM_TINT: f32 = 0.09;
+pub const ITEM_TINT_HOVER: f32 = 0.16;
+pub const ITEM_TINT_SELECTED: f32 = 0.24;
+pub const MENU_WIDTH: f32 = 200.0;
+pub const SEARCH_PREFIX: &str = "\u{2315}";
+pub const CLEAR_GLYPH: &str = "\u{2715}";
+pub const PIN_GLYPH: &str = "\u{2605}";
+
+pub fn menu_background() -> Rgba {
+    hex(0x2e2e33)
+}
+
+pub fn drop_line() -> Rgba {
+    accent()
 }

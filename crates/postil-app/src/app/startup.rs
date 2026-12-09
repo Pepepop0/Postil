@@ -53,7 +53,10 @@ fn load(
     let host = Host::new(Ports::production(), paths.data.clone(), Limits::default())?;
     for result in host.scan(&paths.extensions)? {
         startup.cards.push(match result {
-            Ok(extension) => CardState::running(extension.start(updates.clone())),
+            Ok(extension) => {
+                let files = extension.file_reader();
+                CardState::running(extension.start(updates.clone()), files)
+            }
             Err(error) => CardState::load_failed(error),
         });
     }

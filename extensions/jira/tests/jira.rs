@@ -14,10 +14,13 @@ fn maps_search_response_to_list() {
         (metric.label.as_str(), metric.value.as_str()),
         ("Abertas", "2")
     );
-    let Component::Items(items) = &card.body[1] else {
+    let Component::Items(spec) = &card.body[1] else {
         panic!("expected items");
     };
+    let items = &spec.items;
+    assert!(!spec.reorderable);
     assert_eq!(items.len(), 2);
+    assert_eq!(items[0].id, "DEMO-1");
     assert_eq!(items[0].title, "Fix the login page");
     assert_eq!(items[0].subtitle.as_deref(), Some("DEMO-1"));
     assert_eq!(items[0].badge.as_deref(), Some("In Progress"));

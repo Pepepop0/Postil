@@ -9,6 +9,7 @@ use wasmtime::component::ResourceTable;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::bindings::{Field, host};
+use crate::files::FileRoot;
 use crate::manifest::Capability;
 use crate::policy::HttpPolicy;
 use crate::ports::{HttpRequest, SecretStore, Transport, UrlOpener};
@@ -58,6 +59,7 @@ pub struct HostState {
     pub(crate) capabilities: Vec<Capability>,
     pub(crate) policy: Arc<HttpPolicy>,
     pub(crate) storage: Storage,
+    pub(crate) files: Option<Result<Arc<FileRoot>, String>>,
     pub(crate) ports: Ports,
     pub(crate) wasi: WasiCtx,
     pub(crate) table: ResourceTable,
@@ -80,6 +82,15 @@ impl HostState {
         let result = call(self);
         self.clock.host_time += started.elapsed();
         result
+    }
+
+    fn files(&self) -> Result<&FileRoot, String> {
+        self.require(Capability::Files)?;
+        match &self.files {
+            Some(Ok(root)) => Ok(root),
+            Some(Err(message)) => Err(message.clone()),
+            None => Err("no files root configured".to_owned()),
+        }
     }
 
     fn require(&self, capability: Capability) -> Result<(), String> {
@@ -139,6 +150,41 @@ impl host::Host for HostState {
             state.require(Capability::Storage)?;
             state.storage.write(&name, &data)
         })
+    }
+
+    fn files_list(&mut self, dir: String) -> Result<Vec<host::FileEntry>, String> {
+        self.timed(|state| {
+            let entries = state.files()?.list(&dir)?;
+            Ok(entries
+                .into_iter()
+                .map(|e| host::FileEntry {
+                    name: e.name,
+                    is_dir: e.is_dir,
+                    modified: e.modified,
+                    size: e.size,
+                })
+                .collect())
+        })
+    }
+
+    fn files_read(&mut self, path: String) -> Result<Option<Vec<u8>>, String> {
+        self.timed(|state| state.files()?.read(&path))
+    }
+
+    fn files_write(&mut self, path: String, data: Vec<u8>) -> Result<(), String> {
+        self.timed(|state| state.files()?.write(&path, &data))
+    }
+
+    fn files_delete(&mut self, path: String) -> Result<(), String> {
+        self.timed(|state| state.files()?.delete(&path))
+    }
+
+    fn files_rename(&mut self, from: String, to: String) -> Result<(), String> {
+        self.timed(|state| state.files()?.rename(&from, &to))
+    }
+
+    fn files_mkdir(&mut self, path: String) -> Result<(), String> {
+        self.timed(|state| state.files()?.mkdir(&path))
     }
 
     fn open_url(&mut self, url: String) -> Result<(), String> {

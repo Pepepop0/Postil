@@ -2,7 +2,8 @@
 
 use std::rc::Rc;
 
-use postil_host::{Card, LoadError, Update, Worker};
+use gpui::FocusHandle;
+use postil_host::{Card, FileReader, LoadError, Update, Worker};
 
 use crate::render::{CommandSink, Widgets};
 
@@ -14,12 +15,19 @@ pub struct CardState {
     pub last_good: Option<Card>,
     pub error: Option<String>,
     pub widgets: Widgets,
+    /// Read-only access to the extension's files root, for images.
+    pub files: Option<FileReader>,
+    /// Created by the hub; the card gets keyboard shortcuts while it holds focus.
+    pub focus: Option<FocusHandle>,
 }
 
 impl CardState {
-    pub fn running(worker: Worker) -> Self {
+    pub fn running(worker: Worker, files: Option<FileReader>) -> Self {
         let (id, title) = (worker.id.clone(), worker.title.clone());
-        Self::with_sink(&id, &title, Rc::new(worker))
+        Self {
+            files,
+            ..Self::with_sink(&id, &title, Rc::new(worker))
+        }
     }
 
     pub fn with_sink(id: &str, title: &str, sink: Rc<dyn CommandSink>) -> Self {
@@ -30,6 +38,8 @@ impl CardState {
             last_good: None,
             error: None,
             widgets: Widgets::default(),
+            files: None,
+            focus: None,
         }
     }
 
@@ -41,6 +51,8 @@ impl CardState {
             last_good: None,
             error: Some(error.message),
             widgets: Widgets::default(),
+            files: None,
+            focus: None,
         }
     }
 

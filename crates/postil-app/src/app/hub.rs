@@ -6,15 +6,20 @@ use gpui::{App, Context, MouseMoveEvent, Pixels, Point, Window};
 use postil_host::Update;
 
 use super::card::CardState;
+use super::menu::OpenMenu;
 use super::startup::{self, Startup};
-use super::widgets;
+use super::{inputs, widgets};
 use crate::grid::{Drag, DragKind, Grid, Metrics, Rect, save_layout};
 use crate::paths::Paths;
+use crate::render::DropHint;
 use crate::theme;
 
 pub struct ActiveDrag {
     pub drag: Drag,
     origin: Point<Pixels>,
+    /// The snapped rect the card would take if dropped now (ignoring collisions).
+    /// Pointer moves that keep it the same do not re-render anything.
+    pub proposal: Option<Rect>,
 }
 
 pub struct Hub {
@@ -23,6 +28,9 @@ pub struct Hub {
     pub metrics: Metrics,
     pub active_drag: Option<ActiveDrag>,
     pub notices: Vec<String>,
+    pub menu: Option<OpenMenu>,
+    /// The card and drop position hinted by the row being dragged.
+    pub drop_hint: Option<(String, DropHint)>,
     layout_file: Option<PathBuf>,
 }
 
@@ -49,14 +57,19 @@ impl Hub {
         for notice in &boot.notices {
             eprintln!("postil: {notice}");
         }
-        let hub = Hub {
+        let mut hub = Hub {
             cards: boot.cards,
             grid: boot.grid,
             metrics: Metrics::for_width(0.0, theme::ROW_HEIGHT, theme::GRID_GAP),
             active_drag: None,
             notices: boot.notices,
+            menu: None,
+            drop_hint: None,
             layout_file: boot.paths.map(|p| p.layout_file()),
         };
+        for card in &mut hub.cards {
+            card.focus = Some(cx.focus_handle());
+        }
         // The channel closes by itself when the last extension thread ends.
         let inbox = boot.updates;
         cx.spawn_in(window, async move |this, cx| {
@@ -78,7 +91,8 @@ impl Hub {
         hub
     }
 
-    pub fn add_card(&mut self, card: CardState) {
+    pub fn add_card(&mut self, mut card: CardState, cx: &mut Context<Self>) {
+        card.focus = Some(cx.focus_handle());
         self.grid.place(&card.id);
         self.cards.push(card);
     }
@@ -89,6 +103,7 @@ impl Hub {
         };
         card.record(update);
         widgets::sync(card, window, cx);
+        inputs::sync(card, window, cx);
         cx.notify();
     }
 
@@ -107,6 +122,7 @@ impl Hub {
                 dy: 0.0,
             },
             origin: start.origin,
+            proposal: self.grid.rect(start.id),
         });
         cx.notify();
     }
@@ -121,6 +137,11 @@ impl Hub {
         }
         active.drag.dx = f32::from(event.position.x - active.origin.x);
         active.drag.dy = f32::from(event.position.y - active.origin.y);
+        let proposal = self.grid.propose(&active.drag, &self.metrics);
+        if proposal == active.proposal {
+            return;
+        }
+        active.proposal = proposal;
         cx.notify();
     }
 
@@ -136,15 +157,31 @@ impl Hub {
         cx.notify();
     }
 
+    /// Where the card's content is laid out. A card being resized keeps its committed size
+    /// (re-wrapping its content on every pointer move is what makes resizing slow); a card
+    /// being moved follows its snapped proposal.
     pub fn display_rect(&self, id: &str) -> Option<Rect> {
         match &self.active_drag {
-            Some(active) if active.drag.id == id => self.grid.propose(&active.drag, &self.metrics),
+            Some(active) if active.drag.id == id && active.drag.kind == DragKind::Move => {
+                active.proposal
+            }
             _ => self.grid.rect(id),
         }
     }
 
-    pub fn dragging(&self, id: &str) -> bool {
-        self.active_drag.as_ref().is_some_and(|a| a.drag.id == id)
+    /// The outline of the size a resize would give, drawn instead of resizing the card live.
+    pub fn resize_ghost(&self) -> Option<Rect> {
+        let active = self.active_drag.as_ref()?;
+        (active.drag.kind == DragKind::Resize)
+            .then_some(active.proposal)
+            .flatten()
+    }
+
+    /// True while the card is being moved by its title bar.
+    pub fn moving(&self, id: &str) -> bool {
+        self.active_drag
+            .as_ref()
+            .is_some_and(|a| a.drag.id == id && a.drag.kind == DragKind::Move)
     }
 
     fn persist_layout(&mut self) {

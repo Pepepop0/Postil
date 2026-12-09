@@ -1,0 +1,221 @@
+//! The `Items` component: colored rows with click, context menu and drag and drop.
+
+use gpui::{
+    AnyElement, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, Rgba,
+    SharedString, StatefulInteractiveElement, Styled, div, px,
+};
+use postil_host::{DropPosition, Event, Item, ItemsSpec};
+
+use super::components::BodyCtx;
+use super::link::open_link;
+use super::rowdrag::with_drag;
+use super::sink::MenuRequest;
+use crate::theme;
+
+#[derive(Clone, Copy)]
+struct RowPos {
+    component: usize,
+    index: usize,
+}
+
+/// What every row of one list needs besides the item itself.
+pub(super) struct Rows<'a, 'b> {
+    pub ctx: &'a BodyCtx<'b>,
+    pub reorderable: bool,
+}
+
+pub fn items_view(ix: usize, spec: &ItemsSpec, ctx: &BodyCtx) -> AnyElement {
+    let env = Rows {
+        ctx,
+        reorderable: spec.reorderable,
+    };
+    let rows = spec.items.iter().enumerate().map(|(index, item)| {
+        let pos = RowPos {
+            component: ix,
+            index,
+        };
+        item_row(item, pos, &env)
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::LIST_GAP))
+        .children(rows)
+        .into_any_element()
+}
+
+/// Row fill, hover fill and ring for an item with the given palette color.
+fn row_colors(item: &Item, accent: Option<Rgba>) -> (Rgba, Rgba, Rgba) {
+    let ring = if item.selected {
+        theme::accent_ring()
+    } else {
+        gpui::transparent_black().into()
+    };
+    match (item.selected, accent) {
+        (true, Some(c)) => (
+            theme::tint(c, theme::ITEM_TINT_SELECTED),
+            theme::tint(c, theme::ITEM_TINT_SELECTED),
+            ring,
+        ),
+        (true, None) => (theme::accent_fill(), theme::accent_fill(), ring),
+        (false, Some(c)) => (
+            theme::tint(c, theme::ITEM_TINT),
+            theme::tint(c, theme::ITEM_TINT_HOVER),
+            ring,
+        ),
+        (false, None) => (theme::list_row(), theme::hover(), ring),
+    }
+}
+
+fn item_row(item: &Item, pos: RowPos, rows: &Rows) -> AnyElement {
+    let ctx = rows.ctx;
+    let accent = item.color.as_deref().and_then(theme::palette_color);
+    let (fill, hover, ring) = row_colors(item, accent);
+    let hint = ctx.drop_hint.filter(|hint| hint.target == item.id);
+    let onto = hint.is_some_and(|h| h.position == DropPosition::Onto);
+    let mut row = div()
+        .id((
+            SharedString::from(format!("{}/{}", ctx.scope, pos.component)),
+            pos.index,
+        ))
+        .relative()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .pl(px(theme::ITEM_PAD_X + theme::ACCENT_BAR_WIDTH))
+        .pr(px(theme::ITEM_PAD_X))
+        .py(px(theme::ITEM_PAD_Y))
+        .rounded(px(theme::RADIUS_CARD))
+        .border_1()
+        .border_color(if onto { theme::accent() } else { ring })
+        .bg(fill)
+        .hover(move |style| style.bg(hover))
+        .cursor_pointer();
+    if let Some(color) = accent {
+        row = row.child(accent_bar(color));
+    }
+    let mut row = row.child(content(item)).child(trailing(item));
+    if let Some(hint) = hint {
+        row = row.children(drop_line(hint.position));
+    }
+    row = with_click(row, item, ctx);
+    row = with_menu(row, item, pos, ctx);
+    row = with_drag(row, item, rows);
+    row.into_any_element()
+}
+
+fn accent_bar(color: Rgba) -> impl IntoElement {
+    div()
+        .absolute()
+        .left(px(theme::ITEM_PAD_X - 4.0))
+        .top(px(7.0))
+        .bottom(px(7.0))
+        .w(px(theme::ACCENT_BAR_WIDTH))
+        .rounded(px(theme::RADIUS_BAR))
+        .bg(color)
+}
+
+fn drop_line(position: DropPosition) -> Option<impl IntoElement> {
+    let line = div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h(px(2.0))
+        .rounded(px(theme::RADIUS_BAR))
+        .bg(theme::drop_line());
+    match position {
+        DropPosition::Before => Some(line.top(px(-4.0))),
+        DropPosition::After => Some(line.bottom(px(-4.0))),
+        DropPosition::Onto => None,
+    }
+}
+
+fn content(item: &Item) -> impl IntoElement {
+    let title = div().flex().items_center().gap_1().child(
+        div()
+            .truncate()
+            .font_weight(theme::WEIGHT_BOLD)
+            .child(item.title.clone()),
+    );
+    let title = if item.pinned {
+        title.child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(theme::META_TEXT_SIZE))
+                .text_color(theme::accent())
+                .child(theme::PIN_GLYPH),
+        )
+    } else {
+        title
+    };
+    div()
+        .flex_1()
+        .min_w(px(0.0))
+        .flex()
+        .flex_col()
+        .child(title)
+        .children(item.subtitle.clone().map(|subtitle| {
+            div()
+                .truncate()
+                .text_size(px(theme::SUBTITLE_TEXT_SIZE))
+                .text_color(theme::muted())
+                .child(subtitle)
+        }))
+}
+
+fn trailing(item: &Item) -> impl IntoElement {
+    div()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .items_end()
+        .gap_1()
+        .children(item.meta.clone().map(|meta| {
+            div()
+                .text_size(px(theme::META_TEXT_SIZE))
+                .text_color(theme::faint())
+                .child(meta)
+        }))
+        .children(item.badge.clone().map(badge))
+}
+
+fn badge(text: String) -> impl IntoElement {
+    div()
+        .px(px(8.0))
+        .py(px(1.0))
+        .rounded(px(theme::RADIUS_CHIP))
+        .bg(theme::chip())
+        .text_size(px(theme::META_TEXT_SIZE))
+        .font_weight(theme::WEIGHT_SEMIBOLD)
+        .text_color(theme::text())
+        .child(text)
+}
+
+pub(super) type Row = gpui::Stateful<gpui::Div>;
+
+/// A url opens in the browser and sends nothing; any other click reports the item.
+fn with_click(row: Row, item: &Item, ctx: &BodyCtx) -> Row {
+    let url = item.url.clone();
+    let id = item.id.clone();
+    let send = ctx.sender();
+    row.on_click(move |_, _, cx| match &url {
+        Some(url) => open_link(url, cx),
+        None => send(Event::ItemClicked(id.clone())),
+    })
+}
+
+fn with_menu(row: Row, item: &Item, pos: RowPos, ctx: &BodyCtx) -> Row {
+    if item.menu.is_empty() {
+        return row;
+    }
+    let ui = ctx.ui.clone();
+    row.on_mouse_down(MouseButton::Right, move |event: &MouseDownEvent, _, cx| {
+        let request = MenuRequest {
+            component: pos.component,
+            item: pos.index,
+            position: event.position,
+        };
+        ui.open_menu(request, cx);
+    })
+}

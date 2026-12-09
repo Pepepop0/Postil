@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-pub const SDK_VERSION: u32 = 1;
+pub const SDK_VERSION: u32 = 2;
 pub const MIN_REFRESH_SECS: u64 = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -11,6 +11,7 @@ pub enum Capability {
     Http,
     Storage,
     OpenUrl,
+    Files,
 }
 
 /// How the host authenticates requests to an allowed host.
@@ -46,6 +47,13 @@ pub struct HttpRule {
     pub secret: Option<String>,
 }
 
+/// Points the `files` capability at a root folder given by a key of the user's config.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FilesRule {
+    pub root_config: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -57,6 +65,7 @@ pub struct Manifest {
     pub capabilities: Vec<Capability>,
     #[serde(default)]
     pub http: Vec<HttpRule>,
+    pub files: Option<FilesRule>,
 }
 
 impl Manifest {
@@ -94,6 +103,9 @@ impl Manifest {
         if !self.http.is_empty() && !self.has(Capability::Http) {
             return Err("[[http]] rules require the 'http' capability".to_owned());
         }
+        if self.files.is_some() != self.has(Capability::Files) {
+            return Err("the 'files' capability and the [files] table go together".to_owned());
+        }
         self.http.iter().try_for_each(HttpRule::validate)
     }
 }
@@ -119,7 +131,7 @@ mod tests {
         let text = r#"
             id = "a"
             title = "A"
-            sdk = 1
+            sdk = 2
             capabilities = ["http"]
             [[http]]
             host = "example.com"
@@ -136,7 +148,7 @@ mod tests {
     #[test]
     fn rejects_rule_without_capability_and_low_refresh() {
         let rule = "[[http]]\nhost = \"x.com\"\n";
-        assert!(Manifest::parse(&format!("id=\"a\"\ntitle=\"A\"\nsdk=1\n{rule}")).is_err());
-        assert!(Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=1\nrefresh_secs=5").is_err());
+        assert!(Manifest::parse(&format!("id=\"a\"\ntitle=\"A\"\nsdk=2\n{rule}")).is_err());
+        assert!(Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=2\nrefresh_secs=5").is_err());
     }
 }

@@ -37,6 +37,27 @@ fn run_action(id: &str) -> Result<Card, String> {
             };
             host::http_get(&config("url")?, &[header]).map(|_| text_card("http", "sent"))
         }
+        "files-write" => {
+            host::files_write(&config("path")?, b"stored").map(|()| text_card("files", "ok"))
+        }
+        "files-read" => {
+            let data = host::files_read(&config("path")?)?;
+            Ok(text_card(
+                "files",
+                format!("{:?}", data.map(String::from_utf8)),
+            ))
+        }
+        "files-list" => {
+            let entries = host::files_list(&config("path")?)?;
+            let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
+            Ok(text_card("files", names.join(",")))
+        }
+        "files-delete" => host::files_delete(&config("path")?).map(|()| text_card("files", "ok")),
+        "files-rename" => {
+            host::files_rename(&config("path")?, &config("to")?).map(|()| text_card("files", "ok"))
+        }
+        "files-mkdir" => host::files_mkdir(&config("path")?).map(|()| text_card("files", "ok")),
+        "config" => config(&config("key")?).map(|value| text_card("config", value)),
         "open" => host::open_url(&config("url")?).map(|()| text_card("open", "opened")),
         "write" => {
             host::storage_write(&config("name")?, b"stored").map(|()| text_card("write", "ok"))
@@ -49,6 +70,18 @@ fn run_action(id: &str) -> Result<Card, String> {
             ))
         }
         other => Err(format!("unknown action {other}")),
+    }
+}
+
+fn event_name(event: &Event) -> &'static str {
+    match event {
+        Event::InputChanged(_) => "input-changed",
+        Event::InputSubmitted(_) => "input-submitted",
+        Event::ItemClicked(_) => "item-clicked",
+        Event::ItemMenu(_) => "item-menu",
+        Event::Dropped(_) => "dropped",
+        Event::AssetPasted(_) => "asset-pasted",
+        _ => "other",
     }
 }
 
@@ -65,10 +98,15 @@ impl Guest for Fixture {
                 title: "fixture".to_owned(),
                 body: vec![Component::Text(text)],
                 buttons: Vec::new(),
+                shortcuts: Vec::new(),
             }),
             Event::Submitted(fields) => {
                 Ok(text_card("fixture", format!("{} fields", fields.len())))
             }
+            other => Ok(text_card(
+                "fixture",
+                format!("event {}", event_name(&other)),
+            )),
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Pure Jira logic: request URL building and response mapping.
 
-use postil_sdk::{Button, Card, Component, Item, Metric, percent_encode};
+use postil_sdk::{Button, Card, Component, Item, ItemsSpec, Metric, percent_encode};
 use serde::Deserialize;
 
 pub const DEFAULT_JQL: &str =
@@ -69,11 +69,16 @@ pub fn card(base_url: &str, status: u16, body: &[u8]) -> Result<Card, String> {
         .issues
         .into_iter()
         .map(|issue| Item {
+            id: issue.key.clone(),
             url: Some(format!("{base}/browse/{}", issue.key)),
             title: issue.fields.summary,
             subtitle: Some(issue.key),
+            meta: None,
             badge: issue.fields.status.map(|status| status.name),
-            action: None,
+            color: None,
+            pinned: false,
+            selected: false,
+            menu: Vec::new(),
         })
         .collect();
     Ok(Card {
@@ -83,11 +88,18 @@ pub fn card(base_url: &str, status: u16, body: &[u8]) -> Result<Card, String> {
                 label: "Abertas".to_owned(),
                 value,
             }),
-            Component::Items(items),
+            Component::Items(ItemsSpec {
+                items,
+                reorderable: false,
+            }),
         ],
         buttons: vec![Button {
             id: "refresh".to_owned(),
             label: "Atualizar".to_owned(),
+            active: false,
+            color: None,
+            drop_target: false,
         }],
+        shortcuts: Vec::new(),
     })
 }

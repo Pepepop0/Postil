@@ -21,6 +21,7 @@ toml.workspace = true
 serde.workspace = true
 pulldown-cmark.workspace = true
 url.workspace = true
+unicode-width = "=0.2.3"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

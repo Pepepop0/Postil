@@ -1,6 +1,6 @@
 id = "jira"
 title = "Jira"
-sdk = 1
+sdk = 2
 refresh_secs = 300
 capabilities = ["http"]
 

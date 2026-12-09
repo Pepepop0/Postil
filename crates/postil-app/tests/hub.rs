@@ -2,9 +2,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{Modifiers, MouseButton, TestAppContext, VisualContext, point, px};
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualContext, point, px};
 use postil_app::app::{CardState, Hub};
-use postil_app::grid::{Layout, Rect, load_layout};
+use postil_app::grid::{DEFAULT_H, DEFAULT_W, Layout, Rect, load_layout};
 use postil_app::paths::Paths;
 use postil_app::render::{CommandSink, DEBOUNCE};
 use postil_host::{Card, Command, Component, Event, MarkdownDoc, Update};
@@ -29,7 +29,7 @@ fn dragging_a_title_bar_moves_the_card_snaps_rejects_collisions_and_saves(cx: &m
     let pitch_x = metrics.col_width + metrics.gap;
     let pitch_y = metrics.row_height + metrics.gap;
 
-    // Grab "alpha" (cells 0..4) by its title bar, inside the grid padding.
+    // Grab "alpha" (the first cell) by its title bar, inside the grid padding.
     let grab = point(px(12.0 + 20.0), px(12.0 + 10.0));
     let drag = |cx: &mut gpui::VisualTestContext, dx: f32, dy: f32| {
         cx.simulate_mouse_down(grab, MouseButton::Left, Modifiers::none());
@@ -42,31 +42,94 @@ fn dragging_a_title_bar_moves_the_card_snaps_rejects_collisions_and_saves(cx: &m
     drag(cx, 0.0, 0.0);
     assert!(!layout_file.exists());
 
-    // Four columns right would land on "beta": rejected, nothing saved.
-    drag(cx, pitch_x * 4.0 + 5.0, 0.0);
-    assert_eq!(
-        hub.read_with(cx, |h, _| h.grid.rect("alpha")),
-        Some(Rect {
-            x: 0,
-            y: 0,
-            w: 4,
-            h: 3
-        })
-    );
+    // One column right would still overlap "beta", next to it: rejected, nothing saved.
+    drag(cx, pitch_x + 5.0, 0.0);
+    let start = Rect {
+        x: 0,
+        y: 0,
+        w: DEFAULT_W,
+        h: DEFAULT_H,
+    };
+    assert_eq!(hub.read_with(cx, |h, _| h.grid.rect("alpha")), Some(start));
     assert!(!layout_file.exists());
 
-    // 3.2 rows down snaps to 3 and is free: moved and written to layout.toml.
-    drag(cx, 0.0, pitch_y * 3.2);
+    // Just over a card height down snaps below "beta" and is free: moved and written to layout.toml.
+    drag(cx, 0.0, pitch_y * (DEFAULT_H as f32 + 0.2));
     let moved = Rect {
-        x: 0,
-        y: 3,
-        w: 4,
-        h: 3,
+        y: DEFAULT_H,
+        ..start
     };
     assert_eq!(hub.read_with(cx, |h, _| h.grid.rect("alpha")), Some(moved));
     let saved: Layout = load_layout(&layout_file).unwrap().layout;
     let alpha = saved.card.iter().find(|p| p.id == "alpha").unwrap();
     assert_eq!(alpha.rect(), moved);
+}
+
+#[gpui::test]
+fn resizing_shows_a_ghost_and_resizes_the_card_only_on_release(cx: &mut TestAppContext) {
+    let home = home_with_two_broken_extensions();
+    let paths = Paths::under_home(home.path());
+    let layout_file = paths.layout_file();
+    let (hub, cx) = cx.add_window_view(|window, cx| Hub::open(paths, window, cx));
+    let metrics = hub.read_with(cx, |hub, _| hub.metrics);
+    let pitch_x = metrics.col_width + metrics.gap;
+    let pitch_y = metrics.row_height + metrics.gap;
+    let start = Rect {
+        x: 0,
+        y: 0,
+        w: DEFAULT_W,
+        h: DEFAULT_H,
+    };
+    let rect = |hub: &Entity<Hub>, cx: &mut gpui::VisualTestContext| {
+        hub.read_with(cx, |h, _| h.display_rect("alpha"))
+    };
+
+    // The handle sits in the bottom-right corner of "alpha", inside the grid padding.
+    let bounds = metrics.bounds(&start);
+    let handle = point(
+        px(12.0 + bounds.left + bounds.width - 5.0),
+        px(12.0 + bounds.top + bounds.height - 5.0),
+    );
+    let at = |dx: f32, dy: f32| point(handle.x + px(dx), handle.y + px(dy));
+
+    // Two rows taller is free: while dragging, the content keeps its size and a ghost shows the new one.
+    let taller = Rect {
+        h: DEFAULT_H + 2,
+        ..start
+    };
+    cx.simulate_mouse_down(handle, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(at(0.0, pitch_y * 2.0), MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        rect(&hub, cx),
+        Some(start),
+        "content is laid out at the committed size"
+    );
+    assert_eq!(hub.read_with(cx, |h, _| h.resize_ghost()), Some(taller));
+    assert!(!layout_file.exists(), "nothing is saved before release");
+    cx.simulate_mouse_up(at(0.0, pitch_y * 2.0), MouseButton::Left, Modifiers::none());
+    assert_eq!(rect(&hub, cx), Some(taller), "release applies the size");
+    assert_eq!(hub.read_with(cx, |h, _| h.resize_ghost()), None);
+    let saved = load_layout(&layout_file).unwrap().layout;
+    assert_eq!(
+        saved.card.iter().find(|p| p.id == "alpha").unwrap().rect(),
+        taller
+    );
+
+    // One column wider reaches "beta": the ghost shows it and release rejects it.
+    let handle = point(handle.x, handle.y + px(pitch_y * 2.0));
+    cx.simulate_mouse_down(handle, MouseButton::Left, Modifiers::none());
+    let wider = point(handle.x + px(pitch_x), handle.y);
+    cx.simulate_mouse_move(wider, MouseButton::Left, Modifiers::none());
+    let ghost = hub
+        .read_with(cx, |h, _| h.resize_ghost())
+        .expect("ghost while dragging");
+    assert_eq!(ghost.w, DEFAULT_W + 1);
+    cx.simulate_mouse_up(wider, MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        rect(&hub, cx),
+        Some(taller),
+        "a colliding resize is rejected"
+    );
 }
 
 #[derive(Default)]
@@ -88,8 +151,11 @@ fn document_card(editable: bool) -> Update {
             body: vec![Component::Markdown(MarkdownDoc {
                 source: String::new(),
                 editable,
+                toggle_action: None,
+                images: false,
             })],
             buttons: Vec::new(),
+            shortcuts: Vec::new(),
         }),
     }
 }
@@ -101,7 +167,7 @@ fn switching_the_editor_off_sends_the_edit_that_was_still_pending(cx: &mut TestA
         cx.add_window_view(|window, cx| Hub::open(Paths::under_home(home.path()), window, cx));
     let recorder = Rc::new(Recorder::default());
     hub.update_in(cx, |hub, window, cx| {
-        hub.add_card(CardState::with_sink("doc", "Doc", recorder.clone()));
+        hub.add_card(CardState::with_sink("doc", "Doc", recorder.clone()), cx);
         hub.apply(document_card(true), window, cx);
     });
     cx.run_until_parked();
