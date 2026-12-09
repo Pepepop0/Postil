@@ -171,9 +171,14 @@ class PaginaNotas(Gtk.Box):
         exportar = Gio.Menu()
         exportar.append("Markdown (.md)", "win.exportar::md")
         exportar.append("Texto (.txt)", "win.exportar::txt")
-        exportar.append("PDF", "win.exportar::pdf")
+        # PDF: a linha é um widget próprio — "PDF" exporta com as opções salvas,
+        # o "…" ao lado abre a janela de opções (tema, papel, capa) com prévia
+        pdf = Gio.MenuItem.new(None, None)
+        pdf.set_attribute_value("custom", GLib.Variant.new_string("pdf"))
+        exportar.append_item(pdf)
         self.botao_exportar = Gtk.MenuButton(icon_name="document-send-symbolic", menu_model=exportar, tooltip_text="Exportar")
         self.botao_exportar.add_css_class("flat")
+        self.botao_exportar.get_popover().add_child(self._linha_pdf(self.botao_exportar.get_popover()), "pdf")
         destino.append(self.botao_exportar)
         self.botao_apagar = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Apagar (vai para as notas antigas)", action_name="win.apagar")
         self.botao_apagar.add_css_class("flat")
@@ -453,8 +458,9 @@ class PaginaNotas(Gtk.Box):
             caixa.append(Gtk.Separator())
         botao("Mover para uma pasta nova…", lambda: self.nova_pasta(mover=arquivo))
         botao("Converter em tarefa", lambda: self.converter(arquivo))
-        for formato, nome in (("md", "Markdown"), ("txt", "Texto"), ("pdf", "PDF")):
-            botao(f"Exportar como {nome}", lambda f=formato: (self.abrir(arquivo), self.exportar(f)))
+        for formato, nome in (("md", "Exportar como Markdown"), ("txt", "Exportar como Texto"), ("pdf", "Exportar como PDF"),
+                              ("pdf-opcoes", "Exportação avançada (PDF)…")):
+            botao(nome, lambda f=formato: (self.abrir(arquivo), self.exportar(f)))
         botao("Apagar", lambda: (self.abrir(arquivo), self.apagar()))
         pop.set_child(caixa)
         pop.connect("closed", lambda p: GLib.idle_add(p.unparent))
@@ -959,6 +965,25 @@ class PaginaNotas(Gtk.Box):
         n = len(criadas)
         self.janela.avisar(f"{n} tarefa{'s' if n > 1 else ''} criada{'s' if n > 1 else ''}" if n > 1
                            else f"Tarefa criada: {criadas[0]['titulo'][:40]}", desfazer=desfazer, tempo=6)
+
+    def _linha_pdf(self, popover: Gtk.Popover) -> Gtk.Widget:
+        linha = Gtk.Box(spacing=2, hexpand=True)
+        linha.add_css_class("linha-pdf")
+        principal = Gtk.Button(hexpand=True, action_name="win.exportar", action_target=GLib.Variant.new_string("pdf"),
+                               tooltip_text="Exportar com as opções da última vez")
+        principal.set_child(Gtk.Label(label="PDF", xalign=0))
+        principal.add_css_class("flat")
+        principal.add_css_class("principal")
+        opcoes = Gtk.Button(icon_name="view-more-horizontal-symbolic", action_name="win.exportar",
+                            action_target=GLib.Variant.new_string("pdf-opcoes"),
+                            tooltip_text="Exportação avançada: tema, papel, capa… com prévia")
+        opcoes.add_css_class("flat")
+        opcoes.add_css_class("opcoes")
+        for b in (principal, opcoes):
+            b.connect("clicked", lambda *_: popover.popdown())
+        linha.append(principal)
+        linha.append(opcoes)
+        return linha
 
     def exportar(self, formato: str) -> None:
         if not self.atual:
