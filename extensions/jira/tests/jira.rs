@@ -71,7 +71,7 @@ fn encodes_jql_in_search_url() {
     let mut h = Harness::new();
     h.init();
     let url = h.last_url();
-    let expected = "https://demo.example.net/rest/api/3/search/jql?jql=assignee%20%3D%20currentUser%28%29%20AND%20resolution%20%3D%20Unresolved%20ORDER%20BY%20updated%20DESC&fields=summary,status,issuetype,priority,updated,assignee,timespent,timeoriginalestimate,timeestimate,project,parent&maxResults=30";
+    let expected = "https://demo.example.net/rest/api/3/search/jql?jql=assignee%20%3D%20currentUser%28%29%20AND%20statusCategory%20%21%3D%20Done%20ORDER%20BY%20updated%20DESC&fields=summary,status,issuetype,priority,updated,assignee,timespent,timeoriginalestimate,timeestimate,project,parent&maxResults=30";
     assert_eq!(url, expected);
     assert!(!url.contains(' '));
 }

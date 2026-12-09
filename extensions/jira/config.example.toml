@@ -1,9 +1,9 @@
 base_url = "https://yourorg.atlassian.net"
-# jql = "assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC"
+# jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
 # max_results = 30            # list page size, clamped to 5..100
 # board = 123                 # board id or a URL with boards/<id> or rapidView=<id>; "Minha sprint" then uses the board's active sprint
 # daily_hours = 8             # daily goal of the weekly timesheet (weekdays)
 
 # Extra filter chips, sorted by name: Name = "JQL"
 # [filters]
-# "Bugs abertos" = "project = ABC AND type = Bug AND resolution = Unresolved ORDER BY priority DESC"
+# "Bugs abertos" = "project = ABC AND type = Bug AND statusCategory != Done ORDER BY priority DESC"

@@ -3,7 +3,7 @@
 use crate::key::IssueKey;
 use crate::settings::UserFilter;
 
-const OPEN_CLAUSE: &str = "assignee = currentUser() AND resolution = Unresolved";
+const OPEN_CLAUSE: &str = "assignee = currentUser() AND statusCategory != Done";
 const UPDATED_DESC: &str = "ORDER BY updated DESC";
 
 /// A chip. `Custom` indexes the user filters from the config, sorted by name.
