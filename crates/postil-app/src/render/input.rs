@@ -125,10 +125,11 @@ fn clear_button(ix: usize, state: &InputState, ctx: &BodyCtx) -> impl IntoElemen
         .on_click(move |_, _, cx| {
             editor.update(cx, |editor, cx| editor.replace_text("", cx));
             history.borrow_mut().record_sent("");
-            send(Event::InputChanged(Field {
+            let cleared = Field {
                 name: id.clone(),
                 value: String::new(),
-            }));
+            };
+            send(Event::InputChanged(cleared), cx);
         })
         .child(theme::CLEAR_GLYPH)
 }

@@ -52,14 +52,17 @@ impl Hub {
         let Some(menu) = self.menu.take() else {
             return;
         };
-        let sink = self.cards.iter().find(|c| c.id == menu.card);
-        if let (Some(sink), Some(button)) =
-            (sink.and_then(|c| c.sink.as_ref()), menu.buttons.get(entry))
-        {
-            sink.send(postil_host::Command::Event(Event::ItemMenu(Field {
+        let outbox = self
+            .cards
+            .iter()
+            .find(|c| c.id == menu.card)
+            .map(|c| c.outbox());
+        if let (Some(outbox), Some(button)) = (outbox, menu.buttons.get(entry)) {
+            let chosen = Field {
                 name: menu.item.clone(),
                 value: button.id.clone(),
-            })));
+            };
+            outbox.send(Event::ItemMenu(chosen), cx);
         }
         cx.notify();
     }

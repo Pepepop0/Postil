@@ -78,13 +78,12 @@ A extensão Notas guarda uma única nota em texto simples, e o editor do Core s�
 ## Questões em Aberto
 Nenhuma. O autor delegou os detalhes de design à recomendação e pediu para testar só no fim.
 
-## Estado ao pausar (2026-12-05)
-- Feito (no working tree, **não commitado**): passo 0 (contrato `@2.0.0`, `files` no host, 27 testes do host), migração de Jira/GitLab, extensão Notas completa (17 testes), editor e kit de UI (115 testes passavam no último `cargo test --workspace`, antes da mudança abaixo).
-- Pendente 1: `DEFAULT_W/H` em `crates/postil-app/src/grid/mod.rs` foi alterado de 4x3 para 6x7 e os testes de `tests/grid.rs` ainda assumem 4x3 (devem usar as constantes).
-- Pendente 2 (bug visto pelo autor): redimensionar um card pela alça trava o FPS. Plano: durante o resize, manter o conteúdo no tamanho antigo e desenhar só um contorno do novo tamanho; aplicar ao soltar; notificar só quando o retângulo proposto mudar; cachear parse de Markdown, estilo do editor e imagens. O autor também testava um build de debug; comparar com `--release`.
-- Pendente 3: capturas de tela por fase (CA-11), revisão independente, `cargo clippy/test --workspace`, `scripts/build-extensions.sh`.
-- Limpeza feita a pedido: `cargo clean` (55 GiB), temporários em `/tmp` e pasta vazia de dados do app removidos.
-- Ferramenta de print: `noctalia msg screenshot-window ... --directory <dir>` (confirmar que a janela focada é a `postil`); teclas de teste: `hyprctl eval 'hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "r", window = "class:postil" }))'`.
+## Estado atual (2026-12-08)
+- Implementado e commitado: contrato `@2.0.0`, `files` no host, Jira/GitLab migrados, extensão Notas completa, editor real, kit de UI. Após as correções da revisão independente: `cargo fmt --check`, `cargo build`, `cargo clippy --workspace --all-targets -- -D warnings` e `scripts/build-extensions.sh` saem com 0; `cargo test --workspace`: 133 passam, 0 falham; CA-02 vazio.
+- Revisão independente (aceite e código) feita. Corrigidos: perda de texto ao sair da nota ou trocar de nota até 500 ms após digitar (envio pendente antes de qualquer ação), foco perdido ao trocar lista por detalhe, título renomeando a cada tecla, nome de nota novo sobrescrevendo arquivo externo, editor recriado quando aparece aviso, temp file seguindo symlink plantado, enumeração de fontes a cada frame.
+- Por print (vistos): lista com cor, fixadas e chips; negrito real; editor com estilo ao vivo e barra de ferramentas; card de erro. **Não vistos:** modo leitura, tabela, imagem, pastas, separação por dia e o resize sem travar (CA-11 parcial, CA-12 manual do autor).
+- Conhecido e deixado de fora (baixo): editor e imagens sem virtualização/leitura de imagem na thread de UI, `.md` não UTF-8 vira U+FFFD ao salvar, checkbox em lista numerada, vários limites do code-standards (parâmetros/flags/linhas em alguns módulos do editor).
+- Ferramenta de print: `noctalia msg screenshot-window ... --directory <dir>` (só captura a janela focada; rouba o foco do usuário).
 
 ## Ao Concluir
 Sobrevivem em `docs/`: o WIT `@2.0.0` e as decisões 1, 2, 3 e 5. A pasta `histories/postil-feature-notas-completas/` e os prints em `/tmp/shots` são apagados.

@@ -1,6 +1,6 @@
 //! Event handling for the note detail view and the archive view.
 
-use crate::app::{App, Open, View};
+use crate::app::{App, Form, Open, View};
 use crate::ids;
 use crate::names::stem;
 
@@ -12,8 +12,16 @@ impl App {
         }
     }
 
-    /// Shows the note, reading its text fresh from disk.
+    fn open_file(&self) -> Option<String> {
+        match &self.view {
+            View::Detail(open) => Some(open.file.clone()),
+            _ => None,
+        }
+    }
+
+    /// Shows the note, reading its text fresh from disk. A note already open is left first.
     pub(crate) fn open(&mut self, file: &str) -> Result<(), String> {
+        self.leave_open()?;
         let text = self.store.reload(file)?;
         self.view = View::Detail(Open {
             file: file.to_owned(),
@@ -24,7 +32,7 @@ impl App {
             fresh: false,
         });
         self.ui.selected = Some(file.to_owned());
-        self.ui.form = crate::app::Form::Closed;
+        self.ui.form = Form::Closed;
         Ok(())
     }
 
@@ -35,13 +43,16 @@ impl App {
         }
     }
 
+    pub(crate) fn clear_fresh(&mut self) {
+        if let Some(open) = self.open_note() {
+            open.fresh = false;
+        }
+    }
+
     /// Writes the open note's text again when its last write failed.
     fn flush(&mut self) -> Result<(), String> {
         let store = &mut self.store;
-        let Some(open) = (match &mut self.view {
-            View::Detail(open) => Some(open),
-            _ => None,
-        }) else {
+        let View::Detail(open) = &mut self.view else {
             return Ok(());
         };
         if open.dirty {
@@ -49,6 +60,25 @@ impl App {
             open.dirty = false;
         }
         Ok(())
+    }
+
+    /// Applies the title the user typed but has not submitted yet. A blank draft is ignored.
+    fn flush_title(&mut self) -> Result<(), String> {
+        let Some(open) = self.open_note() else {
+            return Ok(());
+        };
+        let settled = open.title_draft.trim().is_empty() || open.title_draft == stem(&open.file);
+        if settled {
+            return Ok(());
+        }
+        let draft = open.title_draft.clone();
+        self.rename_open(&draft).map(|_| ())
+    }
+
+    /// Everything that must reach the disk before the open note is left or changed.
+    fn leave_open(&mut self) -> Result<(), String> {
+        self.flush()?;
+        self.flush_title()
     }
 
     pub(crate) fn on_text(&mut self, text: &str) -> Result<(), String> {
@@ -64,21 +94,32 @@ impl App {
     }
 
     pub(crate) fn detail_action(&mut self, id: &str) -> Result<(), String> {
-        let Some(open) = self.open_note() else {
-            return Ok(());
-        };
-        let file = open.file.clone();
         match id {
             ids::BACK | ids::ESCAPE => self.close(),
-            ids::PIN => self.toggle_pin(&file),
-            ids::DELETE => self.delete(&file),
             ids::PREVIOUS => self.step(-1),
             ids::NEXT => self.step(1),
             ids::TOGGLE_EDIT => {
-                open.editing = !open.editing;
+                if let Some(open) = self.open_note() {
+                    open.editing = !open.editing;
+                }
                 Ok(())
             }
-            choice => self.toggle_color(&file, choice),
+            ids::DELETE => {
+                self.leave_open()?;
+                let Some(file) = self.open_file() else {
+                    return Ok(());
+                };
+                self.delete(&file)
+            }
+            _ => {
+                let Some(file) = self.open_file() else {
+                    return Ok(());
+                };
+                match id {
+                    ids::PIN => self.toggle_pin(&file),
+                    choice => self.toggle_color(&file, choice),
+                }
+            }
         }
     }
 
@@ -101,18 +142,17 @@ impl App {
     }
 
     fn close(&mut self) -> Result<(), String> {
-        self.flush()?;
+        self.leave_open()?;
         self.view = View::List;
         Ok(())
     }
 
     /// Opens the previous or next note of the current list.
     fn step(&mut self, delta: isize) -> Result<(), String> {
-        self.flush()?;
-        let Some(open) = self.open_note() else {
+        self.leave_open()?;
+        let Some(current) = self.open_file() else {
             return Ok(());
         };
-        let current = open.file.clone();
         let files = self.visible_files();
         let Some(index) = files.iter().position(|file| *file == current) else {
             return Ok(());
@@ -123,6 +163,7 @@ impl App {
         self.open(target)
     }
 
+    /// Typing only remembers the draft; the rename happens on submit or when leaving the note.
     pub(crate) fn detail_input_changed(&mut self, name: &str, value: &str) -> Result<(), String> {
         if name != ids::INPUT_TITLE {
             return Ok(());
@@ -130,7 +171,7 @@ impl App {
         if let Some(open) = self.open_note() {
             open.title_draft = value.to_owned();
         }
-        self.rename_open(value).map(|_| ())
+        Ok(())
     }
 
     pub(crate) fn detail_input_submitted(&mut self, name: &str, value: &str) -> Result<(), String> {

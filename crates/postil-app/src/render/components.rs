@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, div, px};
-use postil_host::{Button, Command, Component, Event, Field, FormSpec, MarkdownDoc, Metric};
+use postil_host::{Button, Component, Event, Field, FormSpec, MarkdownDoc, Metric};
 
 use super::button::button;
 use super::chips::chip_row;
@@ -14,7 +14,7 @@ use super::input::{InputState, input_view};
 use super::items::items_view;
 use super::label::section_label;
 use super::markdown_view::markdown_view;
-use super::sink::{CardUi, CommandSink, DropHint};
+use super::sink::{CardUi, DropHint, Outbox};
 use crate::theme;
 
 #[derive(Default)]
@@ -33,7 +33,7 @@ pub struct BodyCtx<'a> {
     /// The card id; unique per card and prefix of every element id.
     pub scope: &'a str,
     /// `None` for cards without a running extension.
-    pub sink: Option<Rc<dyn CommandSink>>,
+    pub outbox: Outbox,
     pub widgets: &'a Widgets,
     pub app: &'a App,
     pub ui: Rc<dyn CardUi>,
@@ -44,13 +44,10 @@ pub struct BodyCtx<'a> {
 }
 
 impl BodyCtx<'_> {
-    pub(super) fn sender(&self) -> impl Fn(Event) + 'static {
-        let sink = self.sink.clone();
-        move |event| {
-            if let Some(sink) = &sink {
-                sink.send(Command::Event(event));
-            }
-        }
+    /// Sends an event to the card's extension, after any edit still waiting to be reported.
+    pub(super) fn sender(&self) -> impl Fn(Event, &mut App) + 'static {
+        let outbox = self.outbox.clone();
+        move |event, cx| outbox.send(event, cx)
     }
 
     fn scoped(&self, component: usize) -> SharedString {
@@ -163,7 +160,7 @@ fn form_view(ix: usize, form: &FormSpec, ctx: &BodyCtx) -> AnyElement {
                     value: editor.read(cx).text().to_string(),
                 })
                 .collect();
-            send(Event::Submitted(fields));
+            send(Event::Submitted(fields), cx);
         },
     );
     div()

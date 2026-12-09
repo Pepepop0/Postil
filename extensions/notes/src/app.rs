@@ -95,7 +95,9 @@ impl App {
         if let Err(error) = self.handle(event) {
             self.error = Some(error);
         }
-        Ok(self.card())
+        let card = self.card();
+        self.clear_fresh();
+        Ok(card)
     }
 
     fn configure(&mut self, fields: &[Field]) {

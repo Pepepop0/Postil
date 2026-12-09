@@ -12,12 +12,12 @@ use crate::view_item::item;
 
 pub fn card(app: &App) -> Card {
     let visible = app.store.visible(&app.ui.filter, &app.ui.query);
-    let mut body = messages(app);
-    body.push(search(app));
+    let mut body = vec![search(app)];
     body.push(Component::Buttons(chips(app)));
     body.extend(folder_tools(app));
     body.extend(form(app));
     body.extend(rows(app, &visible));
+    body.extend(messages(app));
     Card {
         title: TITLE.to_owned(),
         body,

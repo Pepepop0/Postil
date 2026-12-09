@@ -78,11 +78,12 @@ pub(super) fn with_drag(row: Row, item: &Item, rows: &Rows) -> Row {
             return;
         }
         let position = ui.take_drop_hint(&id, cx).unwrap_or(DropPosition::After);
-        send(Event::Dropped(Drop {
+        let dropped = Drop {
             item: drag.item.clone(),
             target: id.clone(),
             position,
-        }));
+        };
+        send(Event::Dropped(dropped), cx);
     })
 }
 

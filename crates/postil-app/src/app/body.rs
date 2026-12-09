@@ -24,7 +24,7 @@ impl Hub {
             .map(|(_, hint)| hint);
         let ctx = BodyCtx {
             scope: &card.id,
-            sink: card.sink.clone(),
+            outbox: card.outbox(),
             widgets: &card.widgets,
             app: cx,
             ui: Rc::new(HubUi {

@@ -1,7 +1,9 @@
 //! Operations on notes. The `.md` file changes first, then the cache, then the metadata.
 
+use std::collections::HashSet;
+
 use crate::meta::NoteMeta;
-use crate::names::{UNTITLED, file_name, join, sanitize_title, unique_name};
+use crate::names::{UNTITLED, file_name, join, sanitize_title, stem, unique_name};
 use crate::record::Rec;
 use crate::store::{ARCHIVE_DIR, Store};
 use crate::text::is_blank;
@@ -11,7 +13,8 @@ const ASSET_DIR: &str = "anexos/";
 impl Store {
     /// Creates an empty note named `Sem título`; returns its file name.
     pub fn create_note(&mut self, folder: Option<&str>) -> Result<String, String> {
-        let stem = unique_name(UNTITLED, &|s| self.notes.contains_key(&file_name(s)));
+        let taken = self.taken_in_root()?;
+        let stem = unique_name(UNTITLED, &|s| taken.contains(&file_name(s)));
         let file = file_name(&stem);
         self.files.write(&file, b"")?;
         let now = self.now();
@@ -74,9 +77,10 @@ impl Store {
     /// Renames the note after `title` (sanitised, with a numeric suffix on collision).
     /// Returns the new file name.
     pub fn rename_note(&mut self, file: &str, title: &str) -> Result<String, String> {
+        let taken = self.taken_in_root()?;
         let stem = unique_name(&sanitize_title(title), &|s| {
             let candidate = file_name(s);
-            candidate != file && self.notes.contains_key(&candidate)
+            candidate != file && taken.contains(&candidate)
         });
         let target = file_name(&stem);
         if target == file {
@@ -135,10 +139,8 @@ impl Store {
     }
 
     fn archive_note(&mut self, file: &str) -> Result<(), String> {
-        let stem = crate::names::stem(file);
-        let name = file_name(&unique_name(stem, &|s| {
-            self.archive.contains_key(&file_name(s))
-        }));
+        let taken = self.taken_in_archive()?;
+        let name = file_name(&unique_name(stem(file), &|s| taken.contains(&file_name(s))));
         self.files.mkdir(ARCHIVE_DIR)?;
         self.files.rename(file, &join(ARCHIVE_DIR, &name))?;
         if let Some(mut rec) = self.notes.remove(file) {
@@ -151,10 +153,8 @@ impl Store {
 
     /// Moves an archived note back to the root; returns its new file name.
     pub fn restore(&mut self, file: &str) -> Result<String, String> {
-        let stem = crate::names::stem(file);
-        let name = file_name(&unique_name(stem, &|s| {
-            self.notes.contains_key(&file_name(s))
-        }));
+        let taken = self.taken_in_root()?;
+        let name = file_name(&unique_name(stem(file), &|s| taken.contains(&file_name(s))));
         self.files.rename(&join(ARCHIVE_DIR, file), &name)?;
         if let Some(mut rec) = self.archive.remove(file) {
             rec.set_file(name.clone());
@@ -170,6 +170,23 @@ impl Store {
         }
         self.persist();
         Ok(name)
+    }
+
+    /// Names in use at the root: the real folder listing plus the cache.
+    fn taken_in_root(&self) -> Result<HashSet<String>, String> {
+        let mut taken: HashSet<String> = self.files.list("")?.into_iter().map(|e| e.name).collect();
+        taken.extend(self.notes.keys().cloned());
+        Ok(taken)
+    }
+
+    /// Names in use in the archive folder: the real listing (when it exists) plus the cache.
+    fn taken_in_archive(&self) -> Result<HashSet<String>, String> {
+        let root = self.files.list("")?;
+        let mut taken: HashSet<String> = self.archive.keys().cloned().collect();
+        if root.iter().any(|e| e.is_dir && e.name == ARCHIVE_DIR) {
+            taken.extend(self.files.list(ARCHIVE_DIR)?.into_iter().map(|e| e.name));
+        }
+        Ok(taken)
     }
 
     pub fn delete_forever(&mut self, file: &str) -> Result<(), String> {

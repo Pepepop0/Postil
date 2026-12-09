@@ -171,8 +171,8 @@ fn title_collision_gets_suffix() {
 
     h.make_note("Foo", "x");
     h.click("Sem título (2).md");
-    let card = h.input("title", "Foo");
-    assert_eq!(input(&card, "title").unwrap().value, "Foo");
+    let card = h.submit("title", "Foo");
+    assert_eq!(input(&card, "title").unwrap().value, "Foo (2)");
     assert!(h.files.exists("Foo (2).md") && h.files.exists("Foo.md"));
 
     h.submit("title", "a/b:c");

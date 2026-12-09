@@ -91,13 +91,27 @@ impl FileRoot {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let temp = parent.join(format!(".{name}{TEMP_SUFFIX}"));
+        // Drop any leftover (a stale temp or a planted symlink) and create exclusively, so a
+        // link can never redirect the write outside the root.
+        if let Err(e) = fs::remove_file(&temp)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(format!("cannot write '{path}': {e}"));
+        }
         let write_temp = || -> std::io::Result<()> {
-            let mut file = fs::File::create(&temp)?;
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temp)?;
             file.write_all(data)?;
             file.sync_all()?;
             fs::rename(&temp, &full)
         };
-        write_temp().map_err(|e| format!("cannot write '{path}': {e}"))
+        write_temp().map_err(|e| {
+            // Best effort: the temp file is already useless.
+            let _ = fs::remove_file(&temp);
+            format!("cannot write '{path}': {e}")
+        })
     }
 
     pub fn delete(&self, path: &str) -> Result<(), String> {

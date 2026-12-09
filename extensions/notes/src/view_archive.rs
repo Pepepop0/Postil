@@ -9,7 +9,7 @@ use crate::view_item::archived_item;
 
 pub fn card(app: &App, selected: Option<&str>) -> Card {
     let recs = app.store.archived_sorted();
-    let mut body = messages(app);
+    let mut body = Vec::new();
     if recs.is_empty() {
         body.push(Component::Text("O arquivo está vazio.".to_owned()));
     } else {
@@ -23,6 +23,7 @@ pub fn card(app: &App, selected: Option<&str>) -> Card {
         }));
     }
     body.extend(preview(app, selected));
+    body.extend(messages(app));
     Card {
         title: TITLE.to_owned(),
         body,

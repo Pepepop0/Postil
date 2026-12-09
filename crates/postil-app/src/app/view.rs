@@ -23,7 +23,7 @@ impl Render for Hub {
             .relative()
             .size_full()
             .bg(theme::background())
-            .font_family(theme::font_family(cx))
+            .font_family(self.font.clone())
             .text_color(theme::text())
             .on_mouse_move(cx.listener(|hub, event: &MouseMoveEvent, _, cx| hub.drag_to(event, cx)))
             .on_mouse_up(

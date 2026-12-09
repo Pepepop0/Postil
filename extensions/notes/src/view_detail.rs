@@ -8,20 +8,20 @@ use crate::meta::PALETTE;
 use crate::view_common::{TITLE, button, messages, shortcut};
 
 pub fn card(app: &App, open: &Open) -> Card {
-    let mut body = messages(app);
-    body.push(Component::Input(InputSpec {
+    let mut body = vec![Component::Input(InputSpec {
         id: ids::INPUT_TITLE.to_owned(),
         value: open.title_draft.clone(),
         placeholder: "Título".to_owned(),
         style: InputStyle::Title,
         autofocus: open.fresh,
-    }));
+    })];
     body.push(Component::Markdown(MarkdownDoc {
         source: open.text.clone(),
         editable: open.editing,
         toggle_action: Some(ids::TOGGLE_EDIT.to_owned()),
         images: true,
     }));
+    body.extend(messages(app));
     Card {
         title: TITLE.to_owned(),
         body,

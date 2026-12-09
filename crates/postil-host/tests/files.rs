@@ -173,3 +173,24 @@ fn missing_root_config_is_error() {
     .unwrap_err();
     assert!(error.message().contains("absolute"), "{error:?}");
 }
+
+#[test]
+fn write_never_follows_a_planted_temp_symlink() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = dir.path().join("outside.txt");
+    fs::write(&outside, b"untouched").unwrap();
+    let root = FileRoot::new(&dir.path().join("root")).unwrap();
+    symlink(&outside, dir.path().join("root/.t.md.postil-tmp")).unwrap();
+    root.write("t.md", b"mine").unwrap();
+    assert_eq!(fs::read(&outside).unwrap(), b"untouched");
+    assert_eq!(root.read("t.md").unwrap().unwrap(), b"mine");
+}
+
+#[test]
+fn failed_write_leaves_no_temp_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = FileRoot::new(dir.path()).unwrap();
+    root.mkdir("dd").unwrap();
+    assert!(root.write("dd", b"x").is_err());
+    assert!(!dir.path().join(".dd.postil-tmp").exists());
+}

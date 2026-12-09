@@ -25,4 +25,4 @@ pub use input::{InputHistory, InputState, look_for};
 pub use link::{open_link, openable};
 pub use rowdrag::RowDrag;
 pub use shortcuts::matching_action;
-pub use sink::{CardUi, CommandSink, DropHint, MenuRequest};
+pub use sink::{CardUi, CommandSink, DropHint, MenuRequest, Outbox};

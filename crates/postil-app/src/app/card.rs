@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::FocusHandle;
 use postil_host::{Card, FileReader, LoadError, Update, Worker};
 
-use crate::render::{CommandSink, Widgets};
+use crate::render::{CommandSink, Outbox, Widgets};
 
 pub struct CardState {
     pub id: String,
@@ -64,6 +64,14 @@ impl CardState {
                 self.error = None;
             }
             Err(message) => self.error = Some(message),
+        }
+    }
+
+    /// Sends to the extension, flushing unreported document edits first.
+    pub fn outbox(&self) -> Outbox {
+        Outbox {
+            sink: self.sink.clone(),
+            documents: self.widgets.documents.values().cloned().collect(),
         }
     }
 

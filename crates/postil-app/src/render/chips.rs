@@ -56,7 +56,7 @@ fn chip(button: &Button, id: ElementId, ctx: &BodyCtx) -> AnyElement {
         .text_color(text)
         .cursor_pointer()
         .hover(|style| style.bg(theme::button_hover()))
-        .on_click(move |_, _, _| send(Event::Action(action.clone())))
+        .on_click(move |_, _, cx| send(Event::Action(action.clone()), cx))
         .children(accent.map(dot))
         .child(button.label.clone());
     if button.drop_target {
@@ -72,15 +72,18 @@ fn dot(color: gpui::Rgba) -> impl IntoElement {
 fn drop_target(chip: gpui::Stateful<gpui::Div>, button: &Button, ctx: &BodyCtx) -> AnyElement {
     let (card, target, send) = (ctx.scope.to_string(), button.id.clone(), ctx.sender());
     chip.drag_over::<RowDrag>(|style, _, _, _| style.bg(theme::accent_fill()))
-        .on_drop(move |drag: &RowDrag, _, _| {
+        .on_drop(move |drag: &RowDrag, _, cx| {
             if drag.card != card {
                 return;
             }
-            send(Event::Dropped(Drop {
-                item: drag.item.clone(),
-                target: target.clone(),
-                position: DropPosition::Onto,
-            }));
+            send(
+                Event::Dropped(Drop {
+                    item: drag.item.clone(),
+                    target: target.clone(),
+                    position: DropPosition::Onto,
+                }),
+                cx,
+            );
         })
         .into_any_element()
 }

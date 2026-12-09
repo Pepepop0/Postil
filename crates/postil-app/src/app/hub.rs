@@ -2,13 +2,13 @@
 
 use std::path::PathBuf;
 
-use gpui::{App, Context, MouseMoveEvent, Pixels, Point, Window};
+use gpui::{App, Context, MouseMoveEvent, Pixels, Point, SharedString, Window};
 use postil_host::Update;
 
 use super::card::CardState;
 use super::menu::OpenMenu;
 use super::startup::{self, Startup};
-use super::{inputs, widgets};
+use super::{focus, inputs, widgets};
 use crate::grid::{Drag, DragKind, Grid, Metrics, Rect, save_layout};
 use crate::paths::Paths;
 use crate::render::DropHint;
@@ -28,6 +28,8 @@ pub struct Hub {
     pub metrics: Metrics,
     pub active_drag: Option<ActiveDrag>,
     pub notices: Vec<String>,
+    /// Looked up once: asking the text system for every installed family on each frame is slow.
+    pub font: SharedString,
     pub menu: Option<OpenMenu>,
     /// The card and drop position hinted by the row being dragged.
     pub drop_hint: Option<(String, DropHint)>,
@@ -63,6 +65,7 @@ impl Hub {
             metrics: Metrics::for_width(0.0, theme::ROW_HEIGHT, theme::GRID_GAP),
             active_drag: None,
             notices: boot.notices,
+            font: theme::font_family(cx),
             menu: None,
             drop_hint: None,
             layout_file: boot.paths.map(|p| p.layout_file()),
@@ -101,9 +104,11 @@ impl Hub {
         let Some(card) = self.cards.iter_mut().find(|c| c.id == update.extension) else {
             return;
         };
+        let had_focus = focus::holds_focus(card, window, cx);
         card.record(update);
         widgets::sync(card, window, cx);
         inputs::sync(card, window, cx);
+        focus::restore_after_update(card, had_focus, window, cx);
         cx.notify();
     }
 

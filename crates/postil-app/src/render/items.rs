@@ -201,7 +201,7 @@ fn with_click(row: Row, item: &Item, ctx: &BodyCtx) -> Row {
     let send = ctx.sender();
     row.on_click(move |_, _, cx| match &url {
         Some(url) => open_link(url, cx),
-        None => send(Event::ItemClicked(id.clone())),
+        None => send(Event::ItemClicked(id.clone()), cx),
     })
 }
 

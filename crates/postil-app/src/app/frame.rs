@@ -1,18 +1,17 @@
 //! One card: title bar (drag to move), body and the resize handle.
 
-use gpui::prelude::FluentBuilder;
-use std::rc::Rc;
-
 use super::card::CardState;
 use super::hub::{DragStart, Hub};
 use crate::grid::{DragKind, PixelRect, Rect};
-use crate::render::{CommandSink, matching_action};
+use crate::render::{Outbox, matching_action};
 use crate::theme;
+use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, App, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, ParentElement, Rgba, SharedString, Styled, Window, div, px,
+    Keystroke, MouseButton, MouseDownEvent, ParentElement, Rgba, SharedString, Styled, Window, div,
+    px,
 };
-use postil_host::{Command, Event, Shortcut};
+use postil_host::{Card, Component, Event, Shortcut};
 
 impl Hub {
     pub fn render_card(
@@ -28,6 +27,7 @@ impl Hub {
             .as_ref()
             .map(|last| last.shortcuts.clone())
             .unwrap_or_default();
+        let toggle = card.last_good.as_ref().and_then(toggle_action);
         div()
             .id(element_id("card", &card.id))
             .absolute()
@@ -44,8 +44,11 @@ impl Hub {
             .overflow_hidden()
             .when_some(card.focus.as_ref(), |el, focus| el.track_focus(focus))
             .on_mouse_down(MouseButton::Left, focus_on_click(card.focus.clone()))
-            .when(!shortcuts.is_empty(), |el| {
-                el.on_key_down(shortcut_listener(shortcuts, card.sink.clone()))
+            .when(!shortcuts.is_empty() || toggle.is_some(), |el| {
+                el.on_key_down(shortcut_listener(
+                    CardKeys { shortcuts, toggle },
+                    card.outbox(),
+                ))
             })
             .when(card.error.is_none(), |card_el| {
                 card_el.child(div().absolute().size_full().bg(theme::tint(accent, 0.07)))
@@ -202,17 +205,43 @@ fn focus_on_click(
     }
 }
 
-/// Fires the matching shortcut action unless a focused text widget stopped the key.
-fn shortcut_listener(
+/// What the card reacts to when it has focus.
+struct CardKeys {
     shortcuts: Vec<Shortcut>,
-    sink: Option<Rc<dyn CommandSink>>,
+    /// Action of the editable document, sent on Ctrl+E when only the card has focus.
+    toggle: Option<String>,
+}
+
+impl CardKeys {
+    fn action_for(&self, keystroke: &Keystroke) -> Option<String> {
+        if let Some(action) = matching_action(&self.shortcuts, keystroke) {
+            return Some(action.to_string());
+        }
+        let ctrl_e = keystroke.key == "e"
+            && keystroke.modifiers.control
+            && !keystroke.modifiers.shift
+            && !keystroke.modifiers.alt;
+        self.toggle.clone().filter(|_| ctrl_e)
+    }
+}
+
+fn toggle_action(card: &Card) -> Option<String> {
+    card.body.iter().find_map(|component| match component {
+        Component::Markdown(doc) if doc.editable => doc.toggle_action.clone(),
+        _ => None,
+    })
+}
+
+/// Fires the matching action unless a focused text widget stopped the key.
+fn shortcut_listener(
+    keys: CardKeys,
+    outbox: Outbox,
 ) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
     move |event, _, cx| {
-        let (Some(sink), Some(action)) = (&sink, matching_action(&shortcuts, &event.keystroke))
-        else {
+        let Some(action) = keys.action_for(&event.keystroke) else {
             return;
         };
-        sink.send(Command::Event(Event::Action(action.to_string())));
+        outbox.send(Event::Action(action), cx);
         cx.stop_propagation();
     }
 }
