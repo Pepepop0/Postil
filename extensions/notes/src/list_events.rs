@@ -218,6 +218,10 @@ impl App {
             (ids::INPUT_RENAME_NOTE, Form::RenameNote { file, .. }) => {
                 self.rename_listed_note(&file, value)
             }
+            (ids::INPUT_SEARCH, form) => {
+                self.ui.form = form;
+                self.on_selected(|app, file| app.open(file))
+            }
             (_, form) => {
                 self.ui.form = form;
                 Ok(())

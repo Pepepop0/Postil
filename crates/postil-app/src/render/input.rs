@@ -74,7 +74,7 @@ fn title_box(editor: impl IntoElement) -> AnyElement {
     div()
         .flex()
         .w_full()
-        .h(px(theme::EDITOR_TEXT_SIZE * 2.6))
+        .h(px(theme::EDITOR_TEXT_SIZE * 3.3))
         .child(editor)
         .into_any_element()
 }

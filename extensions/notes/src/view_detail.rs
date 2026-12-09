@@ -49,7 +49,7 @@ fn toolbar(app: &App, open: &Open) -> Vec<Button> {
         buttons.push(Button {
             active: current == Some(color),
             color: Some(color.to_owned()),
-            ..button(&format!("{}{color}", ids::COLOR_PREFIX), "●")
+            ..button(&format!("{}{color}", ids::COLOR_PREFIX), "")
         });
     }
     buttons.push(button(
