@@ -1,0 +1,6 @@
+{
+  "issues": [
+    {"id": "10003", "key": "DEMO-3", "fields": {"summary": "Ship it", "status": {"name": "Done", "statusCategory": {"key": "done"}}}}
+  ],
+  "isLast": true
+}

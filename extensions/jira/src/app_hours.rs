@@ -1,0 +1,49 @@
+//! Opening and moving the weekly timesheet.
+
+use crate::app::App;
+use crate::endpoints;
+use crate::hours::{self, WeekRequest};
+use crate::model::Myself;
+use crate::state::View;
+use crate::time::monday_of;
+
+impl App {
+    fn ensure_me(&mut self) -> Result<String, String> {
+        if let Some(me) = &self.me {
+            return Ok(me.clone());
+        }
+        let base = self.settings.base()?;
+        let me: Myself = self.client.json("myself", &endpoints::myself(base))?;
+        self.me = Some(me.account_id.clone());
+        Ok(me.account_id)
+    }
+
+    pub(crate) fn this_monday(&self) -> i64 {
+        monday_of(self.local().today())
+    }
+
+    pub(crate) fn open_week(&mut self, monday: i64) -> Result<(), String> {
+        let me = self.ensure_me()?;
+        let request = WeekRequest {
+            base: self.settings.base()?,
+            me: &me,
+            local: self.local(),
+            monday,
+        };
+        let entries = hours::fetch(&self.client, &request)?;
+        self.hours.monday = monday;
+        self.hours.entries = entries;
+        self.hours.loaded = true;
+        self.hours.error = None;
+        self.view = View::Hours;
+        Ok(())
+    }
+
+    /// Moves the shown week by `weeks`; only meaningful while the timesheet is open.
+    pub(crate) fn shift_week(&mut self, weeks: i64) -> Result<(), String> {
+        if !matches!(self.view, View::Hours) {
+            return Ok(());
+        }
+        self.open_week(self.hours.monday + 7 * weeks)
+    }
+}

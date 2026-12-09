@@ -1,0 +1,9 @@
+{
+  "startAt": 0,
+  "maxResults": 5,
+  "total": 3,
+  "issues": [
+    {"id": "10001", "key": "DEMO-1", "fields": {"summary": "Fix the login page", "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}}},
+    {"id": "10002", "key": "DEMO-22", "fields": {"summary": "Write docs", "status": {"name": "To Do", "statusCategory": {"key": "new"}}}}
+  ]
+}

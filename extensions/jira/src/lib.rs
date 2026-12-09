@@ -1,38 +1,57 @@
-//! Jira Cloud extension: issues matching a JQL query (read-only).
+//! Jira Cloud extension: filtered issue lists, issue detail and a weekly timesheet.
+//! Strictly read-only: the only network primitive is `Http::get`.
+//!
+//! The logic lives in `App` over the `Http` port, so it runs natively in tests; the wasm glue
+//! below binds it to the host.
 
 use std::cell::RefCell;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use postil_sdk::{Card, Event, Field, Guest, config_value, export, host};
+use postil_sdk::{Card, Event, Guest, export};
 
-pub mod mapping;
+pub mod adf;
+mod app;
+mod app_detail;
+mod app_hours;
+mod app_ids;
+pub mod client;
+mod detail_view;
+pub mod endpoints;
+mod hours;
+mod hours_view;
+mod http;
+pub mod jql;
+pub mod key;
+mod list_load;
+mod list_view;
+mod model;
+pub mod settings;
+mod state;
+pub mod time;
+mod view_common;
+
+pub use app::App;
+pub use http::{HostHttp, Http, Response};
 
 thread_local! {
-    static CONFIG: RefCell<Vec<Field>> = const { RefCell::new(Vec::new()) };
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 struct Jira;
 
-fn settings() -> Result<(String, String), String> {
-    CONFIG.with(|config| {
-        let config = config.borrow();
-        let base_url = config_value(&config, "base_url").ok_or("missing config key base_url")?;
-        let jql = config_value(&config, "jql").unwrap_or(mapping::DEFAULT_JQL);
-        Ok((base_url.to_owned(), jql.to_owned()))
-    })
-}
-
-fn fetch() -> Result<Card, String> {
-    let (base_url, jql) = settings()?;
-    let response = host::http_get(&mapping::search_url(&base_url, &jql), &[])?;
-    mapping::card(&base_url, response.status, &response.body)
-}
-
 impl Guest for Jira {
     fn update(event: Event) -> Result<Card, String> {
-        if let Event::Init(fields) = event {
-            CONFIG.with(|config| *config.borrow_mut() = fields);
-        }
-        fetch()
+        APP.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let app = slot.get_or_insert_with(|| App::new(Box::new(HostHttp), Box::new(unix_now)));
+            app.update(event)
+        })
     }
 }
 

@@ -1,0 +1,48 @@
+{
+  "id": "10001",
+  "key": "DEMO-1",
+  "fields": {
+    "summary": "Fix the login page",
+    "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
+    "issuetype": {"name": "Task"},
+    "priority": {"name": "High"},
+    "assignee": {"displayName": "Demo Me", "accountId": "acc-me"},
+    "reporter": {"displayName": "Demo Boss", "accountId": "acc-boss"},
+    "labels": ["frontend", "auth"],
+    "created": "2025-10-01T08:00:00.000+0000",
+    "updated": "2025-11-03T14:55:00.000+0000",
+    "project": {"key": "DEMO", "name": "Demo Project"},
+    "parent": {"key": "DEMO-100", "fields": {"summary": "Login epic"}},
+    "timespent": 5400,
+    "timeoriginalestimate": 28800,
+    "timeestimate": 23400,
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Problem"}]},
+        {"type": "paragraph", "content": [
+          {"type": "text", "text": "Users "},
+          {"type": "text", "text": "cannot", "marks": [{"type": "strong"}]},
+          {"type": "text", "text": " log in via "},
+          {"type": "text", "text": "SSO", "marks": [{"type": "link", "attrs": {"href": "https://sso.example.net"}}]},
+          {"type": "hardBreak"},
+          {"type": "mention", "attrs": {"id": "acc-boss", "text": "@Demo Boss"}},
+          {"type": "text", "text": " "},
+          {"type": "inlineCard", "attrs": {"url": "https://demo.example.net/browse/DEMO-2"}}
+        ]},
+        {"type": "bulletList", "content": [
+          {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "first"}]}]},
+          {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "second"}]}]}
+        ]},
+        {"type": "orderedList", "content": [
+          {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "one"}]}]}
+        ]},
+        {"type": "codeBlock", "attrs": {"language": "rust"}, "content": [{"type": "text", "text": "let x = 1;"}]},
+        {"type": "blockquote", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "quoted"}]}]},
+        {"type": "rule"},
+        {"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "m1"}}]}
+      ]
+    }
+  }
+}

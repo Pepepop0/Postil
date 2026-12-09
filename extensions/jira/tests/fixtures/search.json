@@ -1,7 +1,8 @@
 {
   "issues": [
-    {"id": "10001", "key": "DEMO-1", "fields": {"summary": "Fix the login page", "status": {"name": "In Progress"}}},
-    {"id": "10002", "key": "DEMO-22", "fields": {"summary": "Write docs", "status": {"name": "To Do"}}}
+    {"id": "10001", "key": "DEMO-1", "fields": {"summary": "Fix the login page", "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}, "issuetype": {"name": "Task"}, "priority": {"name": "High"}, "updated": "2025-11-03T14:55:00.000+0000"}},
+    {"id": "10002", "key": "DEMO-22", "fields": {"summary": "Write docs", "status": {"name": "To Do", "statusCategory": {"key": "new"}}, "issuetype": {"name": "Bug"}, "priority": {"name": "Medium"}, "updated": "2025-11-02T10:00:00.000+0000"}},
+    {"id": "10003", "key": "DEMO-3", "fields": {"summary": "Ship it", "status": {"name": "Done", "statusCategory": {"key": "done"}}, "issuetype": {"name": "Story"}, "updated": "2025-10-20T10:00:00.000+0000"}}
   ],
   "isLast": true
 }
