@@ -136,6 +136,16 @@ filtros do Jira viram uma lista suspensa e as visões das tarefas, botões.
 - Exportar: botão de exportar no topo da nota → Markdown, Texto (sem os
   símbolos) ou PDF (precisa do Chrome/Chromium). O painel fecha e abre a janela
   de salvar (zenity). Ver exportar.py e arquivos.luau.
+- PDF no app: "PDF" exporta direto com as opções da última vez; o "…" ao lado
+  (ou "Exportação avançada (PDF)…" no botão direito da nota) abre a janela
+  app/exportar_pdf.py, com prévia ao vivo das primeiras páginas e as opções:
+  tema (Claro, Escuro, Sépia, Clássico, Moderno, Nórdico), cor de destaque
+  (automática = cor da nota), papel, orientação, margens, tamanho do texto e
+  das imagens, capa, sumário, números de página, cabeçalho, legendas numeradas
+  e quebra de página por seção. As escolhas ficam em "pdf" no config.json, e o
+  PDF exportado pelo painel do Noctalia usa as mesmas. As imagens (anexos/…)
+  vão embutidas no PDF.
+  Pela linha de comando: `python3 exportar.py --help`.
 - Importar: botão de importar na barra de filtros das notas, ou botão direito no
   "+" → "Importar arquivos". Cada .md/.txt vira uma nota com o nome do arquivo.
 - No Dolphin: botão direito num .md/.txt → "Importar para as Notas"

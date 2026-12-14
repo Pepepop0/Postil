@@ -24,6 +24,9 @@ PRIORIDADES = {1: ("Urgente", "P1", "#f0606a"), 2: ("Alta", "P2", "#f59e4b"), 3:
 COR_PRAZO = {"atrasada": "#f0606a", "hoje": "#4fcf8f", "amanha": "#f59e4b", "semana": "#b18cff", "futura": None}
 
 CSS = """
+.linha-pdf > button { min-height: 30px; padding: 0 12px; border-radius: 6px; font-weight: normal; }
+.linha-pdf > button.opcoes { min-width: 30px; padding: 0; opacity: 0.7; }
+.linha-pdf > button.opcoes:hover { opacity: 1; }
 .bolinha { min-width: 20px; min-height: 20px; padding: 0; border-radius: 4px; border: none; box-shadow: none; }
 .bolinha.pequena { min-width: 14px; min-height: 14px; }
 .bolinha.ativa { box-shadow: 0 0 0 2px @window_bg_color, 0 0 0 4px alpha(currentColor, 0.85); }
