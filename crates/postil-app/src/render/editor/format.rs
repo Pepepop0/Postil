@@ -130,11 +130,12 @@ pub(super) fn rewrite_lines(
         out.push('\n');
     }
     out.pop();
+    let new_len = out.len();
     let map = |pos: usize| {
         shifts
             .iter()
             .find(|s| pos <= s.old_start + s.old_len)
-            .map_or(pos, |s| s.map(pos))
+            .map_or_else(|| pos - end + start + new_len, |s| s.map(pos))
     };
     Edit {
         range: start..end,

@@ -104,14 +104,32 @@ fn read_response(
 /// `notify-send`, started without a shell.
 pub struct NotifySend;
 
+const NOTIFY_WAIT: Duration = Duration::from_secs(3);
+const NOTIFY_POLL: Duration = Duration::from_millis(20);
+
 impl Notifier for NotifySend {
+    /// Waits briefly for the exit status: without a notification daemon `notify-send` fails
+    /// and the guest must learn that the message was not shown.
     fn notify(&self, title: &str, body: &str) -> Result<(), String> {
         let mut child = Command::new("notify-send")
             .args(["--app-name=Postil", "--", title, body])
             .spawn()
             .map_err(|e| format!("cannot launch notify-send: {e}"))?;
-        std::thread::spawn(move || child.wait());
-        Ok(())
+        let deadline = std::time::Instant::now() + NOTIFY_WAIT;
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) if status.success() => return Ok(()),
+                Ok(Some(status)) => return Err(format!("notify-send failed: {status}")),
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(NOTIFY_POLL);
+                }
+                Ok(None) => {
+                    std::thread::spawn(move || child.wait());
+                    return Err("notify-send did not finish in time".to_owned());
+                }
+                Err(e) => return Err(format!("cannot wait for notify-send: {e}")),
+            }
+        }
     }
 }
 

@@ -175,3 +175,78 @@ fn open_path_stays_inside_files_root() {
         "a refused path launches nothing"
     );
 }
+
+#[gpui::test]
+fn menu_closes_when_the_text_changes_and_deletes_nothing_stale(cx: &mut TestAppContext) {
+    let scratch = tempfile::tempdir().unwrap();
+    let (store, _) = recording_store(&[("anexos/a.png", PIXEL)], &scratch);
+    let text = "antes\n![alt](anexos/a.png)\ndepois";
+    let (editor, cx) = image_window(cx, Some(store), text);
+    editor.update(cx, |e, cx| e.select(0..0, cx));
+    cx.run_until_parked();
+    let line = text.find("![").unwrap();
+    let bounds = editor.read_with(cx, |e, _| e.position_of(line)).unwrap();
+    let at = point(bounds.origin.x + px(1.0), bounds.origin.y + px(0.5));
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+
+    // The text changes under the open menu; the old line range now points into "é" and beyond.
+    editor.update(cx, |e, cx| e.sync_external("é", cx));
+    cx.run_until_parked();
+    for dy in (6..110).step_by(3) {
+        cx.simulate_click(
+            point(at.x + px(20.0), at.y + px(dy as f32)),
+            Modifiers::none(),
+        );
+    }
+    assert_eq!(state(&editor, cx).0, "é", "the closed menu does nothing");
+}
+
+fn mode(path: &std::path::Path) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+#[test]
+fn open_copy_is_private_unpredictable_and_image_only() {
+    let base = tempfile::tempdir().unwrap();
+    let (store, launched) = recording_store(
+        &[
+            ("anexos/a.png", PNG),
+            ("anexos/b.png", PNG),
+            ("notas.txt", b"x"),
+            ("x.png.sh", b"x"),
+        ],
+        &base,
+    );
+    store.open("anexos/a.png").unwrap();
+    store.open("anexos/a.png").unwrap();
+    store.open("anexos/b.png").unwrap();
+    let files = launched.borrow().clone();
+    let folder = files[0].parent().unwrap().to_path_buf();
+    assert_eq!(folder.parent().unwrap(), base.path());
+    assert_eq!(mode(&folder), 0o700);
+    assert!(
+        files
+            .iter()
+            .all(|f| f.parent() == Some(folder.as_path()) && mode(f) == 0o600)
+    );
+    assert!(
+        files
+            .iter()
+            .all(|f| f.extension().is_some_and(|e| e == "png"))
+    );
+    assert_ne!(
+        files[0], files[1],
+        "names are not derived from the image path"
+    );
+    assert_ne!(files[0].file_name(), files[2].file_name());
+
+    for refused in ["notas.txt", "x.png.sh"] {
+        assert!(store.open(refused).is_err(), "{refused}");
+    }
+    assert_eq!(launched.borrow().len(), 3);
+
+    drop(store);
+    assert!(!folder.exists(), "the copies go with the session");
+}

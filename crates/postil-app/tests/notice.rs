@@ -72,6 +72,27 @@ mod render {
     }
 
     #[gpui::test]
+    fn reload_drops_the_notice(cx: &mut TestAppContext) {
+        let (h, cx) = open(cx, card(Vec::new()));
+        apply(&h, cx, with_notice("Nota apagada", Some("undo")));
+        h.hub.update_in(cx, |hub, window, cx| {
+            let failed = postil_host::Update {
+                extension: "c".to_string(),
+                result: Err("boom".to_string()),
+            };
+            hub.apply(failed, window, cx)
+        });
+        cx.run_until_parked();
+        assert!(shown(&h, cx).is_some(), "an error keeps the notice");
+        for y in (30..200).step_by(3) {
+            for x in (20..200).step_by(6) {
+                cx.simulate_click(point(px(x as f32), px(y as f32)), Modifiers::none());
+            }
+        }
+        assert_eq!(shown(&h, cx), None, "reload takes the undo away");
+    }
+
+    #[gpui::test]
     fn notice_expires_after_five_seconds(cx: &mut TestAppContext) {
         let (h, cx) = open(cx, with_notice("Feito", None));
         wait(cx, 4.9);

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
-use postil_host::Event;
+use postil_host::{Command, Event};
 
 use super::card::CardState;
 use super::frame::element_id;
@@ -33,6 +33,18 @@ impl Hub {
             return;
         }
         state.notice = None;
+        cx.notify();
+    }
+
+    /// Reloads the extension. A notice of the old run goes away: its action (an undo) is gone.
+    pub(super) fn reload_card(&mut self, card: &str, cx: &mut Context<Self>) {
+        let Some(state) = self.cards.iter_mut().find(|c| c.id == card) else {
+            return;
+        };
+        state.notice = None;
+        if let Some(sink) = &state.sink {
+            sink.send(Command::Reload);
+        }
         cx.notify();
     }
 

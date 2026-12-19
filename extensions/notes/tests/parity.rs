@@ -104,11 +104,9 @@ fn drop_onto_note_creates_folder_with_both() {
     notes_with(&mut h, &["A", "B", "C"]);
 
     let card = h.drop("A.md", "B.md", Onto);
-    assert!(card.notice.is_none(), "day groups: nothing is created");
-    assert!(folder_names(&h).is_empty());
-
-    h.action("group");
-    let card = h.drop("A.md", "B.md", Onto);
+    assert!(common::reorderable(&card), "rows are always draggable");
+    assert_eq!(card_button(&card, "sort").label, "Ordem: recentes");
+    assert!(!common::headings(&card).is_empty(), "day groups are on");
     assert_eq!(folder_names(&h), ["Nova pasta"]);
     let notice = card.notice.expect("notice");
     assert_eq!(notice.text, "Pasta criada com as duas notas");
@@ -129,6 +127,8 @@ fn drop_onto_note_creates_folder_with_both() {
     );
 
     h.action("chip:all");
+    let card = h.action("group");
+    assert!(common::reorderable(&card), "also without day groups");
     let card = h.drop("C.md", "chip:folder:f1", Onto);
     assert_eq!(chip_labels(&card)[2], "Nova pasta (3)");
 }
@@ -138,7 +138,6 @@ fn drop_folder_name_gets_suffix_on_conflict() {
     let mut h = Harness::new();
     h.init();
     notes_with(&mut h, &["A", "B", "C", "D", "E", "F"]);
-    h.action("group");
     h.drop("A.md", "B.md", Onto);
     h.drop("C.md", "D.md", Onto);
     h.drop("E.md", "F.md", Onto);
@@ -240,19 +239,31 @@ fn archive_with(h: &Harness, name: &str, age_days: u64) {
         .put_at(&format!(".arquivo/{name}"), "texto", START - age_days * DAY);
 }
 
+/// Creates a note at `age_days` before `START` and archives it from the list.
+fn archive_aged(h: &mut Harness, title: &str, age_days: u64) {
+    h.clock.set(START - age_days * DAY);
+    h.make_note(title, "texto");
+    h.menu(&format!("{title}.md"), "delete");
+    h.clock.set(START);
+}
+
 #[test]
 fn archive_cleanup_removes_old_items_once_a_day() {
     let mut h = Harness::new();
-    archive_with(&h, "Velha.md", 40);
-    archive_with(&h, "Nova.md", 5);
+    h.clock.set(START - 40 * DAY);
     h.init_with(&[("archive_cleanup_days", "30")]);
-    assert!(h.files.exists(".arquivo/Velha.md"), "init does not clean");
+    archive_aged(&mut h, "Velha", 40);
+    archive_aged(&mut h, "Nova", 5);
+    assert!(
+        h.files.exists(".arquivo/Velha.md"),
+        "no cleanup before a refresh"
+    );
 
     let card = h.send(Event::Refresh);
     assert!(!h.files.exists(".arquivo/Velha.md") && h.files.exists(".arquivo/Nova.md"));
     assert_eq!(chip_labels(&card)[2], "Arquivo (1)");
 
-    archive_with(&h, "Outra.md", 90);
+    archive_aged(&mut h, "Outra", 90);
     h.send(Event::Refresh);
     assert!(h.files.exists(".arquivo/Outra.md"), "already cleaned today");
 
@@ -260,6 +271,29 @@ fn archive_cleanup_removes_old_items_once_a_day() {
     h.send(Event::Refresh);
     assert!(!h.files.exists(".arquivo/Outra.md"));
     assert!(h.files.exists(".arquivo/Nova.md"), "6 days old is kept");
+}
+
+#[test]
+fn archive_item_without_date_counts_from_first_sight() {
+    let mut h = Harness::new();
+    archive_with(&h, "Legada.md", 4000);
+    h.init_with(&[("archive_cleanup_days", "30")]);
+    h.send(Event::Refresh);
+    assert!(
+        h.files.exists(".arquivo/Legada.md"),
+        "the file mtime is not the archive date"
+    );
+    assert_eq!(
+        h.files.meta()["archived"]["Legada.md"]["archived_at"],
+        START
+    );
+
+    h.tick(29 * DAY);
+    h.send(Event::Refresh);
+    assert!(h.files.exists(".arquivo/Legada.md"));
+    h.tick(2 * DAY);
+    h.send(Event::Refresh);
+    assert!(!h.files.exists(".arquivo/Legada.md"));
 }
 
 #[test]

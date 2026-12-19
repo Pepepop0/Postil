@@ -8,14 +8,14 @@ use common::{FakeSecrets, fakes, run_action};
 fn passes_text_verbatim_and_caps_length() {
     let fakes = fakes(FakeSecrets::default());
     let long = "t".repeat(300);
-    let config = format!("title = \"{long}\"\ntext = \"-rf $(touch x)\\u0007 ok\"\n");
+    let config = format!("title = \"{long}\"\ntext = \"-rf $(touch x)\\u0007\\n ok\"\n");
     run_action(&fakes, &config, "notify").expect("notify is declared by the fixture");
     let shown = fakes.notifier.shown.lock().unwrap();
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].0.chars().count(), 200);
     assert_eq!(
         shown[0].1, "-rf $(touch x) ok",
-        "no shell expansion, bell removed"
+        "no shell expansion, controls removed"
     );
 }
 

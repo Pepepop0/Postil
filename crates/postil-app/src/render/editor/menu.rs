@@ -71,11 +71,13 @@ impl TextEditor {
         let mut entries = Vec::new();
         if let Some(image) = &menu.image {
             entries.extend(viewer_entries(store, &image.path));
-            let line = image.line.clone();
+            let (line, path) = (image.line.clone(), image.path.clone());
             let target = weak.clone();
             let delete: Action = Rc::new(move |_, cx| {
                 // An Err means the editor is gone: nothing to delete from.
-                let _ = target.update(cx, |editor, cx| editor.delete_line(line.clone(), cx));
+                let _ = target.update(cx, |editor, cx| {
+                    editor.delete_image_line(line.clone(), &path, cx)
+                });
             });
             entries.push(MenuEntry::new("Excluir imagem", delete));
         }
@@ -93,9 +95,16 @@ impl TextEditor {
         Some(popup(id.into(), menu.position, entries, close))
     }
 
-    /// Removes the line and one of its line breaks; the text stays one undo step away.
-    fn delete_line(&mut self, line: Range<usize>, cx: &mut Context<Self>) {
+    /// Removes the image line and one of its line breaks; the text stays one undo step away.
+    /// Does nothing when `line` no longer holds that image (the text changed under the menu).
+    fn delete_image_line(&mut self, line: Range<usize>, path: &str, cx: &mut Context<Self>) {
         let text = self.buffer.text();
+        let image = text
+            .get(line.clone())
+            .and_then(|line| whole_image(line.trim()));
+        if image.is_none_or(|(_, found)| found != path) {
+            return;
+        }
         let (start, end) = (line_start(text, line.start), line_end(text, line.start));
         let range = if text[end..].starts_with('\n') {
             start..end + 1

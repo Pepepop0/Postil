@@ -5,7 +5,6 @@ use postil_sdk::{Button, Card, Component, InputSpec, InputStyle, ItemsSpec};
 use crate::app::{App, Form};
 use crate::ids;
 use crate::listing::{Filter, Group, by_day};
-use crate::meta::Sort;
 use crate::record::Rec;
 use crate::view_common::{TITLE, button, messages, shortcut};
 use crate::view_item::item;
@@ -160,7 +159,6 @@ fn rows(app: &App, visible: &[&Rec]) -> Vec<Component> {
             recs: visible.to_vec(),
         }]
     };
-    let reorderable = sort == Sort::Manual;
     let mut body = Vec::new();
     for group in groups {
         if let Some(label) = group.label {
@@ -169,7 +167,7 @@ fn rows(app: &App, visible: &[&Rec]) -> Vec<Component> {
         let items = group.recs.iter().map(|rec| item(app, rec)).collect();
         body.push(Component::Items(ItemsSpec {
             items,
-            reorderable,
+            reorderable: true,
             color_style: app.settings.color_style,
         }));
     }

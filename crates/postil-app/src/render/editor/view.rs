@@ -182,6 +182,7 @@ impl TextEditor {
         }
         self.buffer.set_text(text);
         self.styles = None;
+        self.menu = None;
         cx.notify();
     }
 
@@ -189,6 +190,7 @@ impl TextEditor {
     pub fn replace_text(&mut self, text: &str, cx: &mut Context<Self>) {
         self.buffer.reset(text);
         self.styles = None;
+        self.menu = None;
         self.dirty = false;
         self.debounce = None;
         cx.notify();
@@ -230,6 +232,7 @@ impl TextEditor {
         }
         self.dirty = true;
         self.styles = None;
+        self.menu = None;
         self.shared.reveal.set(true);
         self.schedule_flush(cx);
         cx.emit(EditorEvent::Edited(self.buffer.text().to_string()));

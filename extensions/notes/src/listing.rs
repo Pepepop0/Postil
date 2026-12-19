@@ -135,11 +135,6 @@ impl Store {
         counted.filter(|&(_, count)| count > 0).collect()
     }
 
-    /// Whether the list shows day groups (so its order is the date, not the user's).
-    pub fn grouped_by_day(&self) -> bool {
-        self.day_grouping && self.sort.is_chronological()
-    }
-
     /// Archived notes, most recently modified first.
     pub fn archived_sorted(&self) -> Vec<&Rec> {
         let mut recs: Vec<&Rec> = self.archive.values().collect();

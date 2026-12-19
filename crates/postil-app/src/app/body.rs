@@ -6,13 +6,13 @@ use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, div, px,
 };
-use postil_host::{Card, Command, Component};
+use postil_host::{Card, Component};
 
 use super::card::CardState;
 use super::cardui::HubUi;
 use super::frame::element_id;
 use super::hub::Hub;
-use crate::render::{BodyCtx, CommandSink, button, render_components, render_toolbar};
+use crate::render::{BodyCtx, button, render_components, render_toolbar};
 use crate::theme;
 
 impl Hub {
@@ -54,7 +54,7 @@ impl Hub {
             .flex()
             .flex_col()
             .children(toolbar)
-            .child(scrolling_body(card, &ctx))
+            .child(scrolling_body(card, &ctx, cx))
             .into_any_element()
     }
 }
@@ -70,10 +70,10 @@ fn accepts_row_drags(card: &Card) -> bool {
         })
 }
 
-fn scrolling_body(card: &CardState, ctx: &BodyCtx) -> impl IntoElement {
+fn scrolling_body(card: &CardState, ctx: &BodyCtx, cx: &Context<Hub>) -> impl IntoElement {
     let mut content = Vec::new();
     if let Some(error) = &card.error {
-        content.push(error_banner(card, error));
+        content.push(error_banner(card, error, cx));
     }
     if let Some(last) = &card.last_good {
         content.extend(render_components(&last.body, ctx));
@@ -93,23 +93,20 @@ fn scrolling_body(card: &CardState, ctx: &BodyCtx) -> impl IntoElement {
         .children(content)
 }
 
-fn error_banner(card: &CardState, message: &str) -> AnyElement {
+fn error_banner(card: &CardState, message: &str, cx: &Context<Hub>) -> AnyElement {
     let banner = div()
         .flex()
         .flex_col()
         .gap_2()
         .child(div().text_color(theme::danger()).child(message.to_string()));
-    let Some(sink) = card.sink.clone() else {
+    if card.sink.is_none() {
         return banner.into_any_element();
-    };
+    }
+    let id = card.id.clone();
     let reload = button(
         element_id("reload", &card.id),
         "Recarregar",
-        move |_, _, _| reload(&sink),
+        cx.listener(move |hub, _, _, cx| hub.reload_card(&id, cx)),
     );
     banner.child(div().flex().child(reload)).into_any_element()
-}
-
-fn reload(sink: &Rc<dyn CommandSink>) {
-    sink.send(Command::Reload);
 }

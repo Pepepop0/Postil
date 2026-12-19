@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -57,7 +57,7 @@ enum Slot {
 pub struct ImageStore {
     reader: Rc<dyn AssetReader>,
     cache: Rc<RefCell<HashMap<String, Slot>>>,
-    scratch: PathBuf,
+    scratch: Rc<open::Scratch>,
     opener: Opener,
 }
 
@@ -66,7 +66,7 @@ impl ImageStore {
         Self {
             reader,
             cache: Rc::default(),
-            scratch: open::default_scratch(),
+            scratch: Rc::new(open::Scratch::default_base()),
             opener: open::xdg_opener(),
         }
     }

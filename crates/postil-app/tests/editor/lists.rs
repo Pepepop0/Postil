@@ -148,3 +148,16 @@ fn tab_and_shift_tab_indent_list_items(cx: &mut TestAppContext) {
     );
     assert_ne!(cursor(&editor, cx), 2);
 }
+
+#[gpui::test]
+fn selection_end_at_an_untouched_line_start_stays_there(cx: &mut TestAppContext) {
+    let (editor, cx) = open_doc(cx, "- a\n- b\n- c\n- d");
+    select(&editor, cx, 0..0);
+    cx.simulate_keystrokes("shift-down shift-down shift-down");
+    assert_eq!(selection(&editor, cx), 0..12);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(selection(&editor, cx), 2..18);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(text(&editor, cx), "    - a\n    - b\n    - c\n- d");
+    assert_eq!(selection(&editor, cx), 4..24);
+}

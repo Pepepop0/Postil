@@ -17,6 +17,9 @@ struct Route {
     body: String,
 }
 
+/// A queued POST answer: `(status, body)`, or a transport error.
+type PostReply = Result<(u16, String), String>;
+
 pub struct Post {
     pub url: String,
     pub body: serde_json::Value,
@@ -27,7 +30,7 @@ pub struct Fake {
     routes: Rc<RefCell<Vec<Route>>>,
     pub requests: Rc<RefCell<Vec<String>>>,
     pub posts: Rc<RefCell<Vec<Post>>>,
-    replies: Rc<RefCell<VecDeque<(u16, String)>>>,
+    replies: Rc<RefCell<VecDeque<PostReply>>>,
 }
 
 /// An in-memory `Storage` that outlives the `App`, to test restarts.
@@ -73,11 +76,8 @@ impl Http for Fake {
             url: url.to_owned(),
             body,
         });
-        let (status, body) = self
-            .replies
-            .borrow_mut()
-            .pop_front()
-            .unwrap_or((201, "{}".to_owned()));
+        let reply = self.replies.borrow_mut().pop_front();
+        let (status, body) = reply.unwrap_or_else(|| Ok((201, "{}".to_owned())))?;
         Ok(Response {
             status,
             body: body.into_bytes(),
@@ -133,7 +133,15 @@ impl Harness {
         self.fake
             .replies
             .borrow_mut()
-            .push_back((status, body.to_owned()));
+            .push_back(Ok((status, body.to_owned())));
+    }
+
+    /// Queues a transport failure (timeout, broken read) for the next POST.
+    pub fn fail_post(&mut self, message: &str) {
+        self.fake
+            .replies
+            .borrow_mut()
+            .push_back(Err(message.to_owned()));
     }
 
     /// A new `App` over the same fake network, storage and clock, as after a restart.

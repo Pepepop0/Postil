@@ -1,4 +1,4 @@
-base_url = "https://yourorg.atlassian.net"
+base_url = "https://yourorg.atlassian.net"   # no path: logging hours needs just https://site.atlassian.net
 # jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
 # max_results = 30            # list page size, clamped to 5..100
 # board = 123                 # board id or a URL with boards/<id> or rapidView=<id>; "Minha sprint" then uses the board's active sprint

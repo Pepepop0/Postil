@@ -16,6 +16,9 @@ use crate::state::View;
 use crate::time::{Local, format_duration};
 
 const MAX_MESSAGE_CHARS: usize = 200;
+const UNCERTAIN: &str = "o apontamento pode ter sido gravado; confira no Jira antes de repetir";
+const BASE_WITH_PATH: &str =
+    "para apontar horas, base_url deve ser só https://site.atlassian.net, sem caminho";
 const DEFAULT_START_HOUR_SECS: u64 = 9 * 3600;
 
 /// What to log on each of the days.
@@ -56,6 +59,13 @@ fn failure_message(status: u16, body: &[u8]) -> String {
         return truncate(&status_text(status));
     }
     truncate(&lines.join("; "))
+}
+
+/// `write_paths` only matches paths from the site root, so a base url with a path cannot write.
+fn has_path(base: &str) -> bool {
+    let rest = base.split_once("://").map_or(base, |(_, rest)| rest);
+    rest.split_once('/')
+        .is_some_and(|(_, path)| !path.is_empty())
 }
 
 fn comment_field(api: Api, comment: &str) -> Value {
@@ -103,6 +113,9 @@ fn notice_text(batch: &Batch, outcome: &Outcome) -> String {
 
 impl App {
     fn post_day(&self, base: &str, batch: &Batch, day: i64) -> Result<(), String> {
+        if has_path(base) {
+            return Err(BASE_WITH_PATH.to_owned());
+        }
         let api = Api::for_base(base);
         let local = self.local();
         let started = local.started_text(started_secs(&local, day, batch.secs));
@@ -112,10 +125,11 @@ impl App {
         };
         let label = format!("worklog {}", batch.key);
         let payload = body(api, batch, &started);
+        // A transport error may come after Jira stored the worklog: the result is unknown.
         let response = self
             .client
             .post(&label, base, &request, &payload)
-            .map_err(|error| truncate(&error))?;
+            .map_err(|_| UNCERTAIN.to_owned())?;
         if (200..300).contains(&response.status) {
             return Ok(());
         }

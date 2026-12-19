@@ -89,6 +89,8 @@ impl App {
         Ok(())
     }
 
+    /// Rows are always draggable. The middle of a row makes a folder; the edges reorder, which
+    /// switches the list to manual order starting from the order on screen (so day groups end).
     pub(crate) fn on_dropped(&mut self, drop: &DropEvent) -> Result<(), String> {
         if !matches!(self.view, View::List) {
             return Ok(());
@@ -115,11 +117,10 @@ impl App {
         }
     }
 
-    /// A note dropped on the middle of another one: a new folder holds both. With day groups
-    /// the order is the date, so only moving between folders applies.
+    /// A note dropped on the middle of another one: a new folder holds both.
     fn drop_on_note(&mut self, file: &str, target: &str) -> Result<(), String> {
         let known = self.store.notes.contains_key(file);
-        if file == target || !known || self.store.grouped_by_day() {
+        if file == target || !known {
             return Ok(());
         }
         let id = self.store.add_folder_unique(NEW_FOLDER);

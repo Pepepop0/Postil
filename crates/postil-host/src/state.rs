@@ -173,12 +173,9 @@ fn is_json(content_type: &str) -> bool {
         .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("application/json"))
 }
 
-/// Drops control characters (keeps newlines) and truncates to `max` characters.
+/// Drops control characters (newlines included) and truncates to `max` characters.
 fn clean(text: &str, max: usize) -> String {
-    text.chars()
-        .filter(|c| !c.is_control() || *c == '\n')
-        .take(max)
-        .collect()
+    text.chars().filter(|c| !c.is_control()).take(max).collect()
 }
 
 fn checked(response: crate::ports::HttpResponse) -> Result<host::HttpResponse, String> {

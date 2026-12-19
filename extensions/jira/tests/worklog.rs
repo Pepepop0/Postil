@@ -357,3 +357,43 @@ fn logging_marks_the_timesheet_stale_so_back_reloads_it() {
         "fresh sheet is kept"
     );
 }
+
+#[test]
+fn transport_error_warns_that_the_worklog_may_exist() {
+    let mut h = Harness::new();
+    detail(&mut h);
+    fill(&mut h, "1h", &[4]);
+    h.fail_post("timed out reading https://demo.example.net: Authorization: Basic c2VjcmV0");
+    let card = h.action("wl-submit");
+    let text = notice(&card).unwrap();
+    assert_eq!(
+        text,
+        "1 falharam: o apontamento pode ter sido gravado; confira no Jira antes de repetir"
+    );
+    assert!(!text.contains("Basic") && !text.contains("timed out"));
+    let day = button_by_id(&card, &day_id(4)).unwrap();
+    assert!(day.active, "the day stays selected");
+    assert_eq!(h.fake.posts.borrow().len(), 1, "the request was sent once");
+}
+
+#[test]
+fn base_url_with_a_path_cannot_log_and_says_why() {
+    let mut h = Harness::new();
+    friday(&mut h);
+    h.try_init_at("https://host.example.net/jira", &[]).unwrap();
+    h.click("DEMO-1");
+    fill(&mut h, "1h", &[4]);
+    let text = notice(&h.action("wl-submit")).unwrap();
+    assert!(text.contains("sem caminho"), "{text}");
+    let text = notice(&h.menu("DEMO-1", "log-30")).unwrap();
+    assert!(text.contains("sem caminho"), "{text}");
+    assert!(h.fake.posts.borrow().is_empty());
+
+    h.try_init_at("https://host.example.net/", &[]).unwrap();
+    h.menu("DEMO-1", "log-30");
+    assert_eq!(
+        h.fake.posts.borrow().len(),
+        1,
+        "a trailing slash is not a path"
+    );
+}
