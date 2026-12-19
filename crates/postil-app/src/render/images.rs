@@ -153,6 +153,8 @@ pub fn extension(format: ImageFormat) -> &'static str {
         ImageFormat::Svg => "svg",
         ImageFormat::Bmp => "bmp",
         ImageFormat::Tiff => "tiff",
+        ImageFormat::Ico => "ico",
+        ImageFormat::Pnm => "pnm",
     }
 }
 
@@ -191,14 +193,6 @@ fn placeholder(label: &str) -> AnyElement {
 /// An image scaled down to the width its parent offers, never scaled up.
 struct FitImage {
     image: Arc<Image>,
-}
-
-impl IntoElement for FitImage {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
 }
 
 impl Element for FitImage {
@@ -264,7 +258,7 @@ impl Element for FitImage {
         };
         let radii = gpui::Corners::all(px(theme::RADIUS_CONTROL));
         // A frame that fails to upload is skipped; the next frame retries.
-        let _ = window.paint_image(bounds, radii, data, 0, false);
+        let _ = window.paint_image(bounds, bounds, radii, data, 0, false);
     }
 }
 

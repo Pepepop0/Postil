@@ -13,7 +13,7 @@ mod startup;
 mod view;
 mod widgets;
 
-use gpui::{App, AppContext, Application, TitlebarOptions, WindowOptions};
+use gpui::{App, AppContext, TaskExt, TitlebarOptions, WindowOptions};
 
 pub use card::{ActiveNotice, CardState};
 pub use hub::{DragStart, Hub};
@@ -32,22 +32,19 @@ fn window_options() -> WindowOptions {
 }
 
 pub fn run() {
-    Application::new().run(|cx: &mut App| {
-        cx.on_window_closed(|cx| {
+    gpui_platform::application().run(|cx: &mut App| {
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
         })
         .detach();
-        let window = cx
-            .open_window(window_options(), |window, cx| {
-                cx.new(|cx| Hub::new(window, cx))
-            })
-            .expect("failed to open window");
-        // WORKAROUND(gpui-wayland-title): gpui ignores TitlebarOptions::title on Wayland at open.
-        window
-            .update(cx, |_, window, _| window.set_window_title(WINDOW_TITLE))
-            .expect("window closed while starting");
+        cx.open_window(window_options(), |window, cx| {
+            // WORKAROUND(gpui-wayland-title): gpui ignores TitlebarOptions::title on Wayland at open.
+            window.set_window_title(WINDOW_TITLE);
+            cx.new(|cx| Hub::new(window, cx))
+        })
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

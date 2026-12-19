@@ -16,7 +16,7 @@ impl TextEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         let Some(at) = self.shared.hit_test(event.position) else {
             return;
         };
@@ -69,7 +69,7 @@ impl TextEditor {
         } else {
             return;
         }
-        let floor = -self.shared.scroll.max_offset().height;
+        let floor = -self.shared.scroll.max_offset().y;
         offset.y = offset.y.clamp(floor, px(0.0));
         self.shared.scroll.set_offset(offset);
     }

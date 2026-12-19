@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 pub use gpui::{
     Bounds, ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
-    Point, ScrollDelta, ScrollWheelEvent, TestAppContext, TouchPhase, VisualContext,
+    Point, ScrollDelta, ScrollEvent, ScrollSource, TestAppContext, TouchPhase, VisualContext,
     VisualTestContext, point, px, size,
 };
 pub use postil_app::render::editor::{

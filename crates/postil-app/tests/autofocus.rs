@@ -36,7 +36,7 @@ mod render {
         assert!(focused(&h, cx), "false to true focuses the input");
 
         // Focus moves elsewhere; a card that keeps `true` must not take it back.
-        cx.update(|window, _| window.blur());
+        cx.update(|window, cx| window.blur(cx));
         assert!(!focused(&h, cx));
         apply(&h, cx, search(true));
         assert!(!focused(&h, cx), "only the flip focuses");

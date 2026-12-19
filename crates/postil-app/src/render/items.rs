@@ -151,7 +151,7 @@ fn checkbox_box(checkbox: &Checkbox, item: &Item, pos: RowPos, ctx: &BodyCtx) ->
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
             if let Some(focus) = focus.as_ref().filter(|f| !f.contains_focused(window, cx)) {
-                window.focus(focus);
+                window.focus(focus, cx);
             }
             cx.stop_propagation();
         })

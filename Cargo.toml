@@ -9,7 +9,8 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
-gpui = "=0.2.2"
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 wasmtime = "=51.0.1"
 wasmtime-wasi = "=51.0.1"
 wit-bindgen = "0.64"
@@ -27,7 +28,3 @@ tempfile = "3"
 pulldown-cmark = "0.13"
 postil-sdk = { path = "crates/postil-sdk" }
 postil-host = { path = "crates/postil-host" }
-
-# WORKAROUND(postil-xattr-enoattr): xattr 0.2.3 (via gpui -> zed-async-tar) references libc::ENOATTR, which libc lacks on Linux.
-[patch.crates-io]
-xattr = { path = "vendor/xattr" }

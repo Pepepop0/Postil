@@ -74,7 +74,7 @@ impl Shared {
         } else {
             return;
         }
-        let floor = -self.scroll.max_offset().height;
+        let floor = -self.scroll.max_offset().y;
         offset.y = offset.y.clamp(floor, px(0.0));
         if offset.y == self.scroll.offset().y {
             return;

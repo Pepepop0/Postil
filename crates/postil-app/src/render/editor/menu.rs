@@ -32,7 +32,7 @@ impl TextEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        window.focus(&self.focus);
+        window.focus(&self.focus, cx);
         let menu = self.menu_at(event.position, cx);
         self.menu = menu.filter(|menu| menu.image.is_some() || menu.paste);
         cx.notify();

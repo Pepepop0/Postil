@@ -26,7 +26,7 @@ pub fn restore_after_update(
     if !had_focus || focus.is_focused(window) || widget_focused(card, window, cx) {
         return;
     }
-    window.focus(focus);
+    window.focus(focus, cx);
 }
 
 fn widget_focused(card: &CardState, window: &Window, cx: &App) -> bool {

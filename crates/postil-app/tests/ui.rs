@@ -285,7 +285,7 @@ mod render {
         // The headless event loop does not return after `quit`, so it runs on a thread that
         // outlives the test and reports through a channel.
         std::thread::spawn(move || {
-            gpui::Application::headless().run(move |cx| {
+            gpui_platform::headless().run(move |cx| {
                 let family = postil_app::theme::font_family(cx);
                 let sample = "Heading Typography";
                 let regular = width(cx, &family, gpui::FontWeight::NORMAL, sample);

@@ -50,7 +50,7 @@ Deu certo quando:
 - `rustup target list --installed`: só `x86_64-unknown-linux-gnu`; falta `wasm32-wasip2`.
 - crates.io: `gpui` 0.2.2 (2026-10-30), `wasmtime` 51.0.1 (estável), `keyring` 4.2.0, `pulldown-cmark` 0.13.6.
 - `XDG_SESSION_TYPE=wayland`; `org.freedesktop.secrets` ativo (gnome-keyring), `secret-tool` presente.
-- Passo 1: `gpui` 0.2.2 compila e abre janela no Hyprland (`hyprctl clients`: `class=postil`, `mapped=true`). Precisou de patch em `vendor/xattr` (`libc::ENOATTR` não existe no Linux).
+- Passo 1: `gpui` 0.2.2 compila e abre janela no Hyprland (`hyprctl clients`: `class=postil`, `mapped=true`).
 - `scripts/build-extensions.sh` com `POSTIL_HOME` temporário sai com 0 e instala `notes`, `jira` e `gitlab`; `Host::scan` carrega as três.
 - Docs oficiais baixadas e conferidas por `grep`: Jira Cloud tem `GET /rest/api/3/search/jql` (`maxResults`, `isLast`, `fields`); GitLab documenta `scope=assigned_to_me`, `reviewer_username` e `GET /user`.
 - Após a última edição: `cargo build`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` saem com 0 (56 testes passam após a revisão); `grep -rniwE 'jira|gitlab|notes' crates/postil-app` não retorna nada.

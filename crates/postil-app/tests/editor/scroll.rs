@@ -36,11 +36,12 @@ fn moving_up_scrolls_back(editor: &Entity<TextEditor>, cx: &mut VisualTestContex
 
 fn wheel_scrolls_without_moving_the_caret(editor: &Entity<TextEditor>, cx: &mut VisualTestContext) {
     let centre = viewport(editor, cx).center();
-    cx.simulate_event(ScrollWheelEvent {
+    cx.simulate_event(ScrollEvent {
         position: centre,
         delta: ScrollDelta::Pixels(point(px(0.0), px(-60.0))),
         modifiers: Modifiers::none(),
         touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
     });
     assert_eq!(scroll_y(editor, cx), px(-60.0));
     assert_eq!(cursor(editor, cx), 0);

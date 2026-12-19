@@ -63,7 +63,7 @@ fn editor_reports_changes_after_debounce_and_on_blur(cx: &mut TestAppContext) {
     assert_eq!(changed(&events), ["ab"]);
 
     cx.simulate_keystrokes("c");
-    cx.update(|window, _| window.blur());
+    cx.update(|window, cx| window.blur(cx));
     cx.run_until_parked();
     assert_eq!(changed(&events), ["ab", "abc"]);
 

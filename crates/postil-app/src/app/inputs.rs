@@ -68,7 +68,7 @@ impl InputSync<'_, '_> {
         state.autofocus = spec.autofocus;
         if flipped {
             let focus = state.editor.focus_handle(self.cx);
-            self.window.focus(&focus);
+            self.window.focus(&focus, self.cx);
         }
     }
 
@@ -90,7 +90,8 @@ impl InputSync<'_, '_> {
         };
         forward_events(&editor, forward, self.cx);
         if spec.autofocus {
-            self.window.focus(&editor.focus_handle(self.cx));
+            let focus = editor.focus_handle(self.cx);
+            self.window.focus(&focus, self.cx);
         }
         InputState {
             id: spec.id.clone(),

@@ -210,7 +210,7 @@ mod render {
         let (h, cx) = open(cx, shortcuts);
         let row = find_by_click(&h, cx, clicked("a"));
         cx.simulate_click(point(px(300.0), px(3000.0)), Modifiers::none());
-        cx.update(|window, _| window.blur());
+        cx.update(|window, cx| window.blur(cx));
         h.recorder.take();
 
         'scan: for dy in (0..40).step_by(3) {

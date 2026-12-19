@@ -201,7 +201,7 @@ fn focus_on_click(
             return;
         };
         if !focus.contains_focused(window, cx) {
-            window.focus(focus);
+            window.focus(focus, cx);
         }
     }
 }

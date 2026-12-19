@@ -52,7 +52,7 @@ pub fn toolbar(cx: &mut Context<TextEditor>) -> AnyElement {
             button.on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |editor, _, window, cx| {
-                    window.focus(&editor.focus);
+                    window.focus(&editor.focus, cx);
                     editor.apply_format(format, cx);
                     cx.stop_propagation();
                 }),
