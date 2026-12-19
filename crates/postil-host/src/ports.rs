@@ -19,9 +19,19 @@ pub struct HttpResponse {
     pub body: Vec<u8>,
 }
 
-/// Performs a GET without following redirects. Implementations enforce timeout and size limits.
+pub const MAX_POST_BYTES: usize = 1024 * 1024;
+
+/// Performs requests without following redirects. Implementations enforce timeout and size limits.
 pub trait Transport: Send + Sync {
     fn get(&self, request: HttpRequest) -> Result<HttpResponse, String>;
+
+    /// POSTs a JSON body. The host has already checked the path and the body size.
+    fn post(&self, request: HttpRequest, body: Vec<u8>) -> Result<HttpResponse, String>;
+}
+
+/// Shows desktop notifications.
+pub trait Notifier: Send + Sync {
+    fn notify(&self, title: &str, body: &str) -> Result<(), String>;
 }
 
 pub trait SecretStore: Send + Sync {
@@ -61,19 +71,47 @@ impl Transport for UreqTransport {
         for (name, value) in &request.headers {
             builder = builder.header(name, value);
         }
-        let mut response = builder.call().map_err(|e| format!("request failed: {e}"))?;
-        let status = response.status().as_u16();
-        let mut body = Vec::new();
-        response
-            .body_mut()
-            .as_reader()
-            .take(MAX_RESPONSE_BYTES + 1)
-            .read_to_end(&mut body)
-            .map_err(|e| format!("reading response failed: {e}"))?;
-        if body.len() as u64 > MAX_RESPONSE_BYTES {
-            return Err("response exceeds 5 MiB".to_owned());
+        read_response(builder.call())
+    }
+
+    fn post(&self, request: HttpRequest, body: Vec<u8>) -> Result<HttpResponse, String> {
+        let mut builder = self.agent.post(request.url.as_str());
+        for (name, value) in &request.headers {
+            builder = builder.header(name, value);
         }
-        Ok(HttpResponse { status, body })
+        read_response(builder.send(&body[..]))
+    }
+}
+
+fn read_response(
+    result: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> Result<HttpResponse, String> {
+    let mut response = result.map_err(|e| format!("request failed: {e}"))?;
+    let status = response.status().as_u16();
+    let mut body = Vec::new();
+    response
+        .body_mut()
+        .as_reader()
+        .take(MAX_RESPONSE_BYTES + 1)
+        .read_to_end(&mut body)
+        .map_err(|e| format!("reading response failed: {e}"))?;
+    if body.len() as u64 > MAX_RESPONSE_BYTES {
+        return Err("response exceeds 5 MiB".to_owned());
+    }
+    Ok(HttpResponse { status, body })
+}
+
+/// `notify-send`, started without a shell.
+pub struct NotifySend;
+
+impl Notifier for NotifySend {
+    fn notify(&self, title: &str, body: &str) -> Result<(), String> {
+        let mut child = Command::new("notify-send")
+            .args(["--app-name=Postil", "--", title, body])
+            .spawn()
+            .map_err(|e| format!("cannot launch notify-send: {e}"))?;
+        std::thread::spawn(move || child.wait());
+        Ok(())
     }
 }
 

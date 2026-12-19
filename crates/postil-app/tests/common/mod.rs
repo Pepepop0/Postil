@@ -57,6 +57,7 @@ pub fn item(id: &str) -> Item {
         pinned: false,
         selected: false,
         menu: Vec::new(),
+        checkbox: None,
     }
 }
 
@@ -76,6 +77,8 @@ pub fn card(body: Vec<Component>) -> Card {
         body,
         buttons: Vec::new(),
         shortcuts: Vec::new(),
+        refresh_secs: None,
+        notice: None,
     }
 }
 

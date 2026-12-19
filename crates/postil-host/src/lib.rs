@@ -13,8 +13,8 @@ pub mod testing;
 mod worker;
 
 pub use bindings::{
-    Asset, Button, Card, Component, Drop, DropPosition, Event, Field, FormSpec, InputSpec,
-    InputStyle, Item, ItemsSpec, MarkdownDoc, Metric, Shortcut,
+    Asset, Button, Card, Checkbox, ColorStyle, Component, Drop, DropPosition, Event, Field,
+    FormSpec, InputSpec, InputStyle, Item, ItemsSpec, MarkdownDoc, Metric, Notice, Shortcut,
 };
 pub use files::FileReader;
 pub use runtime::{CallError, Extension, Host, Instance, Limits, LoadError, LoadResult};
@@ -29,6 +29,7 @@ impl Ports {
             transport: Arc::new(ports::UreqTransport::new()),
             secrets: Arc::new(ports::KeyringSecrets),
             opener: Arc::new(ports::XdgOpener),
+            notifier: Arc::new(ports::NotifySend),
         }
     }
 }

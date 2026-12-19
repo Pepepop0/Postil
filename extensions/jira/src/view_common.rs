@@ -84,5 +84,6 @@ pub fn issue_item(issue: &Issue, ctx: &Ctx) -> Item {
         pinned: false,
         selected: false,
         menu: Vec::new(),
+        checkbox: None,
     }
 }

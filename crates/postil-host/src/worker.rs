@@ -68,38 +68,39 @@ struct Runner {
 
 impl Runner {
     fn run(mut self, inbox: mpsc::Receiver<Command>) {
-        self.reload();
-        let refresh = self
+        let mut refresh = self
             .extension
             .manifest
             .refresh_secs
             .map(Duration::from_secs);
+        self.reload(&mut refresh);
         loop {
             let next = match refresh {
                 Some(period) => inbox.recv_timeout(period),
                 None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             match next {
-                Ok(Command::Event(event)) => self.dispatch(event),
-                Ok(Command::Reload) => self.reload(),
-                Err(RecvTimeoutError::Timeout) => self.dispatch(Event::Refresh),
+                Ok(Command::Event(event)) => self.dispatch(event, &mut refresh),
+                Ok(Command::Reload) => self.reload(&mut refresh),
+                Err(RecvTimeoutError::Timeout) => self.dispatch(Event::Refresh, &mut refresh),
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
     }
 
-    fn reload(&mut self) {
+    fn reload(&mut self, refresh: &mut Option<Duration>) {
         self.instance = None;
         match self.extension.instantiate() {
             Ok(instance) => {
                 self.instance = Some(instance);
-                self.dispatch(self.extension.init_event());
+                self.dispatch(self.extension.init_event(), refresh);
             }
             Err(message) => self.publish(Err(message)),
         }
     }
 
-    fn dispatch(&mut self, event: Event) {
+    /// Runs one event. A card's `refresh-secs` replaces the refresh period for the next wait.
+    fn dispatch(&mut self, event: Event, refresh: &mut Option<Duration>) {
         let Some(instance) = self.instance.as_mut() else {
             // Keep the trap message visible: periodic refreshes must not overwrite it.
             if event == Event::Refresh {
@@ -110,6 +111,17 @@ impl Runner {
         let result = instance.update(event);
         if matches!(result, Err(CallError::Trap(_))) {
             self.instance = None;
+        }
+        if let Ok(card) = &result {
+            if let Some(secs) = card.refresh_secs {
+                *refresh = Some(Duration::from_secs(u64::from(secs.max(1))));
+            } else {
+                *refresh = self
+                    .extension
+                    .manifest
+                    .refresh_secs
+                    .map(Duration::from_secs);
+            }
         }
         self.publish(result.map_err(|e| e.message().to_owned()));
     }

@@ -1,6 +1,6 @@
 //! The weekly timesheet card: informational only, no control creates or changes anything.
 
-use postil_sdk::{Card, Component, Item, ItemsSpec, Metric};
+use postil_sdk::{Card, ColorStyle, Component, Item, ItemsSpec, Metric};
 
 use crate::app_ids::{WEEK_NEXT, WEEK_PREVIOUS, WEEK_THIS};
 use crate::state::{Ctx, HourEntry, HoursState};
@@ -19,6 +19,7 @@ fn entry_item(entry: &HourEntry) -> Item {
         pinned: false,
         selected: false,
         menu: Vec::new(),
+        checkbox: None,
     }
 }
 
@@ -51,6 +52,7 @@ fn day_components(hours: &HoursState, ctx: &Ctx, offset: i64) -> Vec<Component> 
         Component::Items(ItemsSpec {
             items: entries.into_iter().map(entry_item).collect(),
             reorderable: false,
+            color_style: ColorStyle::Bar,
         }),
     ];
     if weekday && day <= ctx.local.today() && total < ctx.goal_secs {
@@ -101,5 +103,7 @@ pub fn card(hours: &HoursState, ctx: &Ctx) -> Card {
         body,
         buttons: vec![button(REFRESH, "Atualizar", false)],
         shortcuts: Vec::new(),
+        refresh_secs: None,
+        notice: None,
     }
 }

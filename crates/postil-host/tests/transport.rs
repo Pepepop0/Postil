@@ -70,3 +70,19 @@ fn rejects_oversized_body() {
         .expect("must fail");
     assert!(error.contains("5 MiB"), "{error}");
 }
+
+#[test]
+fn posts_the_body_and_does_not_follow_redirects() {
+    let (url, request) = serve_once(
+        b"HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:9/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            .to_vec(),
+    );
+    let headers = vec![("Content-Type".to_owned(), "application/json".to_owned())];
+    let response = UreqTransport::new()
+        .post(HttpRequest { url, headers }, br#"{"a":1}"#.to_vec())
+        .unwrap();
+    assert_eq!(response.status, 307);
+    let raw = request.recv().unwrap();
+    assert!(raw.starts_with("POST /x"), "{raw}");
+    assert!(raw.ends_with(r#"{"a":1}"#), "{raw}");
+}

@@ -31,6 +31,8 @@ pub fn card(app: &App, open: &Open) -> Card {
             shortcut("alt+up", ids::PREVIOUS),
             shortcut("alt+down", ids::NEXT),
         ],
+        refresh_secs: None,
+        notice: None,
     }
 }
 

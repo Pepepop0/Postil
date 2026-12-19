@@ -6,7 +6,7 @@ mod common;
 mod render {
     use gpui::{Modifiers, TestAppContext, VisualContext, px};
     use postil_host::{
-        Button, Component, Event, Field, InputSpec, InputStyle, ItemsSpec, Shortcut,
+        Button, ColorStyle, Component, Event, Field, InputSpec, InputStyle, ItemsSpec, Shortcut,
     };
 
     use crate::common::*;
@@ -65,6 +65,7 @@ mod render {
         let mut shortcuts = card(vec![Component::Items(ItemsSpec {
             items: vec![item("a")],
             reorderable: false,
+            color_style: ColorStyle::Bar,
         })]);
         shortcuts.shortcuts = vec![
             Shortcut {

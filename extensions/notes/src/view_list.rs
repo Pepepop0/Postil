@@ -1,6 +1,6 @@
 //! The list card: search, folder chips, toolbar and the rows.
 
-use postil_sdk::{Button, Card, Component, InputSpec, InputStyle, ItemsSpec};
+use postil_sdk::{Button, Card, ColorStyle, Component, InputSpec, InputStyle, ItemsSpec};
 
 use crate::app::{App, Form};
 use crate::ids;
@@ -31,6 +31,8 @@ pub fn card(app: &App) -> Card {
             shortcut("ctrl+p", ids::PIN_SELECTED),
             shortcut("escape", ids::ESCAPE),
         ],
+        refresh_secs: None,
+        notice: None,
     }
 }
 
@@ -146,7 +148,11 @@ fn rows(app: &App, visible: &[&Rec]) -> Vec<Component> {
             body.push(Component::Heading(label));
         }
         let items = group.recs.iter().map(|rec| item(app, rec)).collect();
-        body.push(Component::Items(ItemsSpec { items, reorderable }));
+        body.push(Component::Items(ItemsSpec {
+            items,
+            reorderable,
+            color_style: ColorStyle::Bar,
+        }));
     }
     body
 }

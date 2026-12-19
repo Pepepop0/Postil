@@ -29,6 +29,8 @@ pub fn text_card(title: &str, text: impl Into<String>) -> Card {
         body: vec![Component::Text(text.into())],
         buttons: Vec::new(),
         shortcuts: Vec::new(),
+        refresh_secs: None,
+        notice: None,
     }
 }
 

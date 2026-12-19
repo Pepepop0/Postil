@@ -5,7 +5,7 @@ mod common;
 
 mod render {
     use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
-    use postil_host::{Button, Component, DropPosition, Event, ItemsSpec};
+    use postil_host::{Button, ColorStyle, Component, DropPosition, Event, ItemsSpec};
 
     use crate::common::*;
 
@@ -18,6 +18,7 @@ mod render {
         let items = ItemsSpec {
             items: vec![with_menu, with_url, item("c")],
             reorderable: false,
+            color_style: ColorStyle::Bar,
         };
         let (h, cx) = open(cx, card(vec![Component::Items(items)]));
 
@@ -85,6 +86,7 @@ mod render {
         let items = ItemsSpec {
             items: vec![item("a"), item("b"), item("c")],
             reorderable: true,
+            color_style: ColorStyle::Bar,
         };
         let folder = Button {
             drop_target: true,

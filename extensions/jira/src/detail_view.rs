@@ -1,6 +1,6 @@
 //! The issue detail card: one Markdown document built from the issue, comments and worklogs.
 
-use postil_sdk::{Card, Component, Item, ItemsSpec, MarkdownDoc, Shortcut};
+use postil_sdk::{Card, ColorStyle, Component, Item, ItemsSpec, MarkdownDoc, Shortcut};
 
 use crate::adf;
 use crate::app_ids::BACK;
@@ -163,12 +163,14 @@ pub fn card(detail: &DetailState, ctx: &Ctx) -> Card {
         pinned: false,
         selected: false,
         menu: Vec::new(),
+        checkbox: None,
     };
     let mut body = vec![
         Component::Heading(format!("{key} {summary}")),
         Component::Items(ItemsSpec {
             items: vec![link],
             reorderable: false,
+            color_style: ColorStyle::Bar,
         }),
         Component::Markdown(MarkdownDoc {
             source: markdown(&detail.data, ctx),
@@ -189,5 +191,7 @@ pub fn card(detail: &DetailState, ctx: &Ctx) -> Card {
             keys: "escape".to_owned(),
             action: BACK.to_owned(),
         }],
+        refresh_secs: None,
+        notice: None,
     }
 }

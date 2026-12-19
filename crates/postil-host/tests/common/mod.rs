@@ -6,17 +6,19 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use postil_host::ports::{HttpRequest, HttpResponse, SecretStore, Transport, UrlOpener};
+use postil_host::ports::{HttpRequest, HttpResponse, Notifier, SecretStore, Transport, UrlOpener};
 use postil_host::testing::install_extension;
 use postil_host::{CallError, Card, Component, Event, Host, Limits, Ports};
 use url::Url;
 
 pub type RecordedRequest = (String, Vec<(String, String)>);
+pub type RecordedPost = (String, Vec<(String, String)>, Vec<u8>);
 
 #[derive(Default)]
 pub struct FakeTransport {
     pub status: Mutex<u16>,
     pub requests: Mutex<Vec<RecordedRequest>>,
+    pub posts: Mutex<Vec<RecordedPost>>,
 }
 
 impl Transport for FakeTransport {
@@ -28,6 +30,34 @@ impl Transport for FakeTransport {
             status: if status == 0 { 200 } else { status },
             body: b"payload".to_vec(),
         })
+    }
+
+    fn post(&self, request: HttpRequest, body: Vec<u8>) -> Result<HttpResponse, String> {
+        let url = request.url.to_string();
+        self.posts
+            .lock()
+            .unwrap()
+            .push((url, request.headers, body));
+        let status = *self.status.lock().unwrap();
+        Ok(HttpResponse {
+            status: if status == 0 { 201 } else { status },
+            body: b"created".to_vec(),
+        })
+    }
+}
+
+#[derive(Default)]
+pub struct FakeNotifier {
+    pub shown: Mutex<Vec<(String, String)>>,
+}
+
+impl Notifier for FakeNotifier {
+    fn notify(&self, title: &str, body: &str) -> Result<(), String> {
+        self.shown
+            .lock()
+            .unwrap()
+            .push((title.to_owned(), body.to_owned()));
+        Ok(())
     }
 }
 
@@ -63,20 +93,24 @@ impl UrlOpener for FakeOpener {
 pub struct Fakes {
     pub transport: Arc<FakeTransport>,
     pub opener: Arc<FakeOpener>,
+    pub notifier: Arc<FakeNotifier>,
     pub ports: Ports,
 }
 
 pub fn fakes(secrets: FakeSecrets) -> Fakes {
     let transport = Arc::new(FakeTransport::default());
     let opener = Arc::new(FakeOpener::default());
+    let notifier = Arc::new(FakeNotifier::default());
     let ports = Ports {
         transport: transport.clone(),
         secrets: Arc::new(secrets),
         opener: opener.clone(),
+        notifier: notifier.clone(),
     };
     Fakes {
         transport,
         opener,
+        notifier,
         ports,
     }
 }

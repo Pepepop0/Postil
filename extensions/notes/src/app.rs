@@ -129,7 +129,7 @@ impl App {
 
     fn handle(&mut self, event: Event) -> Result<(), String> {
         match event {
-            Event::Init(_) | Event::Submitted(_) => Ok(()),
+            Event::Init(_) | Event::Submitted(_) | Event::ItemToggled(_) => Ok(()),
             Event::Refresh => self.refresh(),
             Event::Action(id) => self.on_action(&id),
             Event::TextChanged(text) => self.on_text(&text),

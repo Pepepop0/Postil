@@ -1,6 +1,6 @@
 //! The issue list card: search, filter chips, metric and rows.
 
-use postil_sdk::{Card, Component, InputSpec, InputStyle, ItemsSpec, Metric};
+use postil_sdk::{Card, ColorStyle, Component, InputSpec, InputStyle, ItemsSpec, Metric};
 
 use crate::app_ids::{LOAD_MORE, SEARCH};
 use crate::state::{Ctx, ListState};
@@ -41,6 +41,7 @@ pub fn card(list: &ListState, ctx: &Ctx) -> Card {
             .map(|issue| issue_item(issue, ctx))
             .collect(),
         reorderable: false,
+        color_style: ColorStyle::Bar,
     }));
     body.extend(list.notice.clone().map(Component::Text));
     body.extend(error_line(list.error.as_deref()));
@@ -53,5 +54,7 @@ pub fn card(list: &ListState, ctx: &Ctx) -> Card {
         body,
         buttons,
         shortcuts: Vec::new(),
+        refresh_secs: None,
+        notice: None,
     }
 }

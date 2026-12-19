@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::{Harness, START, card_button, ids, input, item, markdown, texts};
-use postil_host::ports::{HttpRequest, HttpResponse, SecretStore, Transport, UrlOpener};
+use postil_host::ports::{HttpRequest, HttpResponse, Notifier, SecretStore, Transport, UrlOpener};
 use postil_host::testing::install_extension;
 use postil_host::{Component, Event as HostEvent, Host, Instance, Limits, Ports};
 use postil_sdk::Event;
@@ -230,6 +230,16 @@ impl Transport for NoNetwork {
     fn get(&self, _request: HttpRequest) -> Result<HttpResponse, String> {
         Err("no network in notes tests".to_owned())
     }
+
+    fn post(&self, _request: HttpRequest, _body: Vec<u8>) -> Result<HttpResponse, String> {
+        Err("no network in notes tests".to_owned())
+    }
+}
+
+impl Notifier for NoNetwork {
+    fn notify(&self, _title: &str, _body: &str) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 impl SecretStore for NoNetwork {
@@ -253,7 +263,8 @@ fn session(root: &Path) -> Instance {
     let ports = Ports {
         transport: fake.clone(),
         secrets: fake.clone(),
-        opener: fake,
+        opener: fake.clone(),
+        notifier: fake,
     };
     let limits = Limits {
         call_timeout: Duration::from_secs(5),

@@ -57,6 +57,36 @@ fn run_action(id: &str) -> Result<Card, String> {
             host::files_rename(&config("path")?, &config("to")?).map(|()| text_card("files", "ok"))
         }
         "files-mkdir" => host::files_mkdir(&config("path")?).map(|()| text_card("files", "ok")),
+        "post" => {
+            let content_type = host::Field {
+                name: "Content-Type".to_owned(),
+                value: config("content_type")?,
+            };
+            let response = host::http_post(
+                &config("post_url")?,
+                &[content_type],
+                config("body")?.as_bytes(),
+            )?;
+            Ok(text_card("post", response.status.to_string()))
+        }
+        "post-oversize" => {
+            let content_type = host::Field {
+                name: "content-type".to_owned(),
+                value: "application/json".to_owned(),
+            };
+            let body = vec![b'x'; 1024 * 1024 + 1];
+            host::http_post(&config("post_url")?, &[content_type], &body)
+                .map(|response| text_card("post", response.status.to_string()))
+        }
+        "notify" => {
+            host::notify(&config("title")?, &config("text")?).map(|()| text_card("notify", "sent"))
+        }
+        "fast-refresh" => {
+            let mut card = text_card("fixture", "fast");
+            card.refresh_secs = Some(1);
+            Ok(card)
+        }
+        "plain" => Ok(text_card("fixture", "plain")),
         "config" => config(&config("key")?).map(|value| text_card("config", value)),
         "open" => host::open_url(&config("url")?).map(|()| text_card("open", "opened")),
         "write" => {
@@ -99,6 +129,8 @@ impl Guest for Fixture {
                 body: vec![Component::Text(text)],
                 buttons: Vec::new(),
                 shortcuts: Vec::new(),
+                refresh_secs: None,
+                notice: None,
             }),
             Event::Submitted(fields) => {
                 Ok(text_card("fixture", format!("{} fields", fields.len())))

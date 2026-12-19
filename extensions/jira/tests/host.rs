@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use postil_host::ports::{HttpRequest, HttpResponse, SecretStore, Transport, UrlOpener};
+use postil_host::ports::{HttpRequest, HttpResponse, Notifier, SecretStore, Transport, UrlOpener};
 use postil_host::testing::install_extension;
 use postil_host::{Card, Component, Event, Host, Instance, Limits, Ports};
 use url::Url;
@@ -36,6 +36,18 @@ impl Transport for FakeJira {
             body: fixture(file),
         })
     }
+
+    fn post(&self, _request: HttpRequest, _body: Vec<u8>) -> Result<HttpResponse, String> {
+        Err("no writes in this fake".to_owned())
+    }
+}
+
+struct FakeNotifier;
+
+impl Notifier for FakeNotifier {
+    fn notify(&self, _title: &str, _body: &str) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 struct FakeSecrets;
@@ -63,6 +75,7 @@ fn session(root: &std::path::Path, transport: Arc<FakeJira>) -> Instance {
         transport,
         secrets: Arc::new(FakeSecrets),
         opener: Arc::new(FakeOpener),
+        notifier: Arc::new(FakeNotifier),
     };
     let limits = Limits {
         call_timeout: Duration::from_secs(5),

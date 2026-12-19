@@ -1,7 +1,7 @@
 id = "fixture"
 title = "Fixture"
-sdk = 2
-capabilities = ["http", "storage", "open_url", "files"]
+sdk = 3
+capabilities = ["http", "storage", "open_url", "files", "notify"]
 
 [files]
 root_config = "files_dir"
@@ -10,3 +10,4 @@ root_config = "files_dir"
 host_config = "base_url"
 auth = "bearer"
 secret = "token"
+write_paths = ["/v1/items/*"]

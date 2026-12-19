@@ -156,6 +156,8 @@ fn document_card(editable: bool) -> Update {
             })],
             buttons: Vec::new(),
             shortcuts: Vec::new(),
+            refresh_secs: None,
+            notice: None,
         }),
     }
 }

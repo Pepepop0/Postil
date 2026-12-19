@@ -1,6 +1,6 @@
 id = "notes"
 title = "Notas"
-sdk = 2
+sdk = 3
 refresh_secs = 30
 capabilities = ["files"]
 

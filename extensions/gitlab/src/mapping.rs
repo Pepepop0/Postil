@@ -1,6 +1,6 @@
 //! Pure GitLab logic: request URL building and response mapping.
 
-use postil_sdk::{Button, Card, Component, Item, ItemsSpec, percent_encode};
+use postil_sdk::{Button, Card, ColorStyle, Component, Item, ItemsSpec, percent_encode};
 use serde::Deserialize;
 
 const PER_PAGE: u32 = 20;
@@ -90,6 +90,7 @@ fn to_item(entry: Entry, marker: char, badge: Option<&str>) -> Item {
         pinned: false,
         selected: false,
         menu: Vec::new(),
+        checkbox: None,
     }
 }
 
@@ -120,6 +121,7 @@ fn items_spec(items: Vec<Item>) -> ItemsSpec {
     ItemsSpec {
         items,
         reorderable: false,
+        color_style: ColorStyle::Bar,
     }
 }
 
@@ -140,5 +142,7 @@ pub fn card(merge_requests: Vec<Item>, issues: Vec<Item>) -> Card {
             drop_target: false,
         }],
         shortcuts: Vec::new(),
+        refresh_secs: None,
+        notice: None,
     }
 }

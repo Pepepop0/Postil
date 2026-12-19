@@ -21,6 +21,7 @@ pub fn item(app: &App, rec: &Rec) -> Item {
         pinned: rec.meta.pinned,
         selected: app.ui.selected.as_deref() == Some(rec.file.as_str()),
         menu: menu(rec, &app.store.folders),
+        checkbox: None,
     }
 }
 
@@ -46,6 +47,7 @@ pub fn archived_item(app: &App, rec: &Rec, selected: Option<&str>) -> Item {
             button(ids::RESTORE, "Restaurar"),
             button(ids::DELETE_FOREVER, "Apagar de vez"),
         ],
+        checkbox: None,
     }
 }
 

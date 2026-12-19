@@ -19,6 +19,7 @@ const ALLOWED_GUEST_HEADERS: [&str; 5] = [
 pub struct ResolvedRule {
     host: String,
     port: u16,
+    write_paths: Vec<String>,
     pub auth: Option<AuthScheme>,
     pub secret: Option<String>,
 }
@@ -56,6 +57,36 @@ impl HttpPolicy {
             .ok_or_else(|| format!("host '{host}' is not allowed by the manifest"))?;
         Ok((url, rule))
     }
+
+    /// Like [`authorize`](Self::authorize), and the path must match one of `write_paths`.
+    pub fn authorize_write(&self, raw_url: &str) -> Result<(Url, &ResolvedRule), String> {
+        let (url, rule) = self.authorize(raw_url)?;
+        if url.query().is_some() || url.fragment().is_some() {
+            return Err("write urls cannot carry a query or fragment".to_owned());
+        }
+        if !rule
+            .write_paths
+            .iter()
+            .any(|pattern| path_matches(pattern, url.path()))
+        {
+            return Err(format!("writes to '{}' are not allowed", url.path()));
+        }
+        Ok((url, rule))
+    }
+}
+
+/// `*` matches exactly one non-empty path segment; everything else is literal.
+fn path_matches(pattern: &str, path: &str) -> bool {
+    let mut pattern = pattern.split('/');
+    let mut path = path.split('/');
+    loop {
+        match (pattern.next(), path.next()) {
+            (None, None) => return true,
+            (Some("*"), Some(segment)) if !segment.is_empty() => {}
+            (Some(expected), Some(segment)) if expected == segment => {}
+            _ => return false,
+        }
+    }
 }
 
 fn resolve_rule(rule: &HttpRule, config: &[(String, String)]) -> Option<ResolvedRule> {
@@ -76,6 +107,7 @@ fn resolve_rule(rule: &HttpRule, config: &[(String, String)]) -> Option<Resolved
     Some(ResolvedRule {
         host,
         port,
+        write_paths: rule.write_paths.clone(),
         auth: rule.auth.clone(),
         secret: rule.secret.clone(),
     })
@@ -117,6 +149,7 @@ mod tests {
             host_config: Some("base_url".into()),
             auth: Some(AuthScheme::Bearer),
             secret: Some("token".into()),
+            write_paths: vec!["/api/*/issue/*/worklog".into()],
         }];
         HttpPolicy::resolve(
             &rules,
@@ -163,12 +196,30 @@ mod tests {
     }
 
     #[test]
+    fn write_paths_match_whole_segments_only() {
+        let policy = policy();
+        let ok = "https://git.example.com:8443/api/3/issue/ABC-1/worklog";
+        assert!(policy.authorize_write(ok).is_ok());
+        for bad in [
+            "https://git.example.com:8443/api/3/issue/ABC-1/worklog/extra",
+            "https://git.example.com:8443/api/3/issue/ABC-1",
+            "https://git.example.com:8443/api/3/issue//worklog",
+            "https://git.example.com:8443/api/3/issue/ABC-1/worklog?x=1",
+            "https://git.example.com:8443/api/3/issue/ABC-1/worklogs",
+            "https://git.example.com:8443/x/api/3/issue/ABC-1/worklog",
+        ] {
+            assert!(policy.authorize_write(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn basic_auth_encodes_secret() {
         let rule = HttpRule {
             host: Some("a.com".into()),
             host_config: None,
             auth: Some(AuthScheme::Basic),
             secret: Some("t".into()),
+            write_paths: Vec::new(),
         };
         let policy = HttpPolicy::resolve(&[rule], &[]);
         let (_, rule) = policy.authorize("https://a.com/").unwrap();

@@ -1,6 +1,6 @@
 id = "gitlab"
 title = "GitLab"
-sdk = 2
+sdk = 3
 refresh_secs = 300
 capabilities = ["http"]
 

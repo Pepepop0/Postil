@@ -139,7 +139,7 @@ fn denied_without_capability() {
     );
     fs::write(
         ext_dir.join("manifest.toml"),
-        "id = \"fixture\"\ntitle = \"F\"\nsdk = 2\n",
+        "id = \"fixture\"\ntitle = \"F\"\nsdk = 3\n",
     )
     .unwrap();
     let host = host(

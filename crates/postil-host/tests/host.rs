@@ -19,7 +19,7 @@ fn loads_valid_and_skips_invalid_extensions() {
     let mismatch = install_extension_as(&root, "fixture", "wrong-folder", "");
     fs::write(
         mismatch.join("manifest.toml"),
-        "id = \"other\"\ntitle = \"x\"\nsdk = 2\n",
+        "id = \"other\"\ntitle = \"x\"\nsdk = 3\n",
     )
     .unwrap();
     let bad_sdk = install_extension_as(&root, "fixture", "bad-sdk", "");
@@ -193,6 +193,10 @@ fn slow_host_calls_do_not_consume_the_guest_budget() {
                 status: 200,
                 body: b"late".to_vec(),
             })
+        }
+
+        fn post(&self, _request: HttpRequest, _body: Vec<u8>) -> Result<HttpResponse, String> {
+            Err("unused".to_owned())
         }
     }
 

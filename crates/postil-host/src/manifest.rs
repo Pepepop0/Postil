@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-pub const SDK_VERSION: u32 = 2;
+pub const SDK_VERSION: u32 = 3;
 pub const MIN_REFRESH_SECS: u64 = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -12,6 +12,7 @@ pub enum Capability {
     Storage,
     OpenUrl,
     Files,
+    Notify,
 }
 
 /// How the host authenticates requests to an allowed host.
@@ -45,6 +46,9 @@ pub struct HttpRule {
     pub host_config: Option<String>,
     pub auth: Option<AuthScheme>,
     pub secret: Option<String>,
+    /// Paths `http-post` may reach on this host; `*` matches one segment. Empty: no writes.
+    #[serde(default)]
+    pub write_paths: Vec<String>,
 }
 
 /// Points the `files` capability at a root folder given by a key of the user's config.
@@ -118,6 +122,11 @@ impl HttpRule {
         if self.auth.is_some() != self.secret.is_some() {
             return Err("an [[http]] rule needs auth and secret together".to_owned());
         }
+        for path in &self.write_paths {
+            if !path.starts_with('/') || path.contains(['?', '#']) {
+                return Err(format!("invalid write_paths entry '{path}'"));
+            }
+        }
         Ok(())
     }
 }
@@ -131,7 +140,7 @@ mod tests {
         let text = r#"
             id = "a"
             title = "A"
-            sdk = 2
+            sdk = 3
             capabilities = ["http"]
             [[http]]
             host = "example.com"
@@ -146,9 +155,35 @@ mod tests {
     }
 
     #[test]
+    fn rejects_sdk_2() {
+        let error = Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=2\n").unwrap_err();
+        assert!(error.contains("unsupported sdk 2"), "{error}");
+    }
+
+    #[test]
+    fn accepts_sdk_3_with_notify_and_write_paths() {
+        let text = "id=\"a\"\ntitle=\"A\"\nsdk=3\ncapabilities=[\"http\",\"notify\"]\n\
+                    [[http]]\nhost=\"x.com\"\nwrite_paths=[\"/a/*/b\"]\n";
+        let manifest = Manifest::parse(text).unwrap();
+        assert!(manifest.has(Capability::Notify));
+        assert_eq!(manifest.http[0].write_paths, ["/a/*/b"]);
+    }
+
+    #[test]
+    fn rejects_bad_write_paths() {
+        for bad in ["a/b", "/a?x=1", "/a#frag"] {
+            let text = format!(
+                "id=\"a\"\ntitle=\"A\"\nsdk=3\ncapabilities=[\"http\"]\n\
+                 [[http]]\nhost=\"x.com\"\nwrite_paths=[\"{bad}\"]\n"
+            );
+            assert!(Manifest::parse(&text).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn rejects_rule_without_capability_and_low_refresh() {
         let rule = "[[http]]\nhost = \"x.com\"\n";
-        assert!(Manifest::parse(&format!("id=\"a\"\ntitle=\"A\"\nsdk=2\n{rule}")).is_err());
-        assert!(Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=2\nrefresh_secs=5").is_err());
+        assert!(Manifest::parse(&format!("id=\"a\"\ntitle=\"A\"\nsdk=3\n{rule}")).is_err());
+        assert!(Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=3\nrefresh_secs=5").is_err());
     }
 }
