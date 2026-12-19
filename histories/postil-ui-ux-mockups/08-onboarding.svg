@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900">
+  <!-- Postil UI/UX mockup. Tokens, layout rules and decisions: README.md. Only rounded rects, 1px borders, flat/translucent fills, text and line icons. -->
+  <title>Postil — Primeira execução e extensões</title>
+  <defs>
+    <style>
+      svg { fill: #EDEDF0; }
+      text { font-family: Inter, 'Adwaita Sans', system-ui, sans-serif; font-size: 13px; }
+      .m { font-family: 'JetBrains Mono', 'MesloLGS Nerd Font Mono', 'Adwaita Mono', monospace; }
+      .s11 { font-size: 11px; }
+      .s11_5 { font-size: 11.5px; }
+      .s12 { font-size: 12px; }
+      .s12_5 { font-size: 12.5px; }
+      .s13_5 { font-size: 13.5px; }
+      .s14 { font-size: 14px; }
+      .s14_5 { font-size: 14.5px; }
+      .s15 { font-size: 15px; }
+      .s34 { font-size: 34px; }
+      .w5 { font-weight: 500; }
+      .w6 { font-weight: 600; }
+      .w7 { font-weight: 700; }
+      .up { letter-spacing: 0.06em; }
+      .it { font-style: italic; }
+      .ic { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-kanban" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6a2 2 0 0 0 1.5 1.5L21 12l-5.6 1.9a2 2 0 0 0-1.5 1.5L12 21l-1.9-5.6a2 2 0 0 0-1.5-1.5L3 12l5.6-1.9a2 2 0 0 0 1.5-1.5z"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <clipPath id="frost">
+      <rect x="150" y="328" width="560" height="100" rx="14"/>
+      <rect x="150" y="440" width="560" height="100" rx="14"/>
+      <rect x="150" y="552" width="560" height="100" rx="14"/>
+      <rect x="462" y="684" width="140" height="44" rx="12"/>
+      <rect x="856" y="58" width="566" height="824" rx="14"/>
+    </clipPath>
+  </defs>
+  <g id="app-background">
+    <g id="wallpaper">
+      <!-- pixel-art dusk sky, 360x225 scaled 4x (nearest). In the app: one image file drawn pixelated. -->
+      <image x="0" y="0" width="1440" height="900" preserveAspectRatio="none" image-rendering="pixelated" style="image-rendering:pixelated" href="data:image/png;base64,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"/>
+    </g>
+    <g id="frosted-backdrop" clip-path="url(#frost)">
+      <!-- the same wallpaper pre-blurred, shown only under glass surfaces (clipPath #frost) -->
+      <image x="0" y="0" width="1440" height="900" preserveAspectRatio="none" href="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwQDAwQEBAQFBQQFBwsHBwYGBw4KCggLEA4RERAOEA8SFBoWEhMYEw8QFh8XGBsbHR0dERYgIh8cIhocHRz/2wBDAQUFBQcGBw0HBw0cEhASHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBz/wAARCADhAWgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4Rop2KTFd9jO4lGKcBS4oAZilAp2KMUAAFLj2oHWnUxDCKaRUhppFAxlFLijFKwXEpRRiloAKKXFGKAENJinYpKAExRilxS4oAbijFPxSYoAbijFOxRigBuKMU7FJQAClBpKKYCk000tGM0gG0U7HtRiiwXG0UuKMUWC4lFLijFFguJRS4oxRYLiUUuKMUWC4lFLijFFguJRS4oxRYLiUUuKKAH0UuKMUxCU7FJiloAQ0lOoxQAgpaKKAENJTqMUAJijFOApdtOwEeKKeRTcUWASloxS4pANopcUbaLAJSil20u2iwCUhp22grRYBlFO20mKLAJRS4oxQAlFLijFACUUuKXFADaKdikxQAlFLiloAbRS4oxQAlFLijFACUUuKMUAJRS4oxQAlFLijFADSKKdiigB9Jin49qTFVYBmKMU/FGKLAMxRin4oxRYBuKMU7FGKLAMxTgKXFLiiwCgUuKQUtMBpFNxTzRiiwDNtKFp+KcFosBGEpwjzUypmp1jpqIFUQ08QVdSIVOkINWoDMz7P7U0wVs/Z89qQ2vtT9mBiGE0wx1sPa+1VpLfHapcAM0rikxVl48VEVqLCIsUYqTbSYpWAZijFPxRiiwDcUYp+KMe1FgGYpMVJikxRYBmKXFOxRiiwDcUYp4FLiiwEeKTFS4pNtFgI8UYp+KXFFgI8UYqTbRtosAzFFPxRRYB+KTFS4oxVWFcixRipdtG2iwXIsUYqXbRtosFyLFGKl20baLBcixRipdtG2iwXIsUYqXbRtosFyLFLipMUYosFxgFPFGKWmFyROKmU1XFOzVJhcto9WomzWarmrUL9KtMaZqRjNTCHNQW5zitOJMitlqWtSk1tkdKqT2+M8VvGLiqNzGMGiURuJzk8OO1UmSte5Tk1nyLya55IzZUK0YqUikxWdhXIsUYqXFGKLBcjxRipMUuPaiwXIsGjFS4pMUWC5FijFS4oxRYLkeKNtS7aXZRYCHbRipttG2nYCHFGKl20u2lYLkO2jbU22kIosFyHFFS4oosFyTbRtqXbRtq7EkW2jbUu32pdlFgIdtGypxHTxET2osBW2Uvl1bWA+lSLb+1PlHYo+VS+VWmtqfSnfZfanyDsZXlUnl1qG1PpTGtvajlCxm+XSFKvtBiomjxScRFTZRtqcpSbaVhEO2jbUu2l2UWAjUVYi4NMCVIq4poZpWz4xWtBKOKwYmxV2KbHetYs0jI2jKMVRuGyDUYnOKikkzVtlORSuBnNZ8i81oy81UdOaykjJsplKbtqyUphSs7EkO2jbUu32o2+1FgIttLtqXbShaLAQ7KNhqwI6cISe1FgKuw0ojq4Lc09bc+lPlHYprET2p4gNaCWue1WFtPaqUSkjI8g0eRWz9k9qQ2ntT5A5TG8n2ppixWu1rjtUL2+O1LlFYyylNKmrzwGojEfSpcRFXbRVjy6KVhD9tG2p9lGytLCIQlPWPNShKniizRYaIo7fParUdpntVy3td2OK1oLHOOKtRNYwuYq2R9KmWyPpXQpp/tUy2HtVWRsqLOfSy9qkFl7Vviyx2p32P2qrIpUjnWsfaoJLPHauoa1GOlUri3GDxSsKVM5aa3x2qlJFXQXMHWs2WHnpUOJzyjYyilJsq6YeelOS3yelTymdikISe1SLbE9q1obLdjir8Wm5/ho5TSNNs59bQ+lO+yEdq6hdL9qG0zHanyl+xZy/wBnI7VIkRFbr6fjtTRYn0qlEXs2ZIQ0jKa2DZEdqgktCO1OwnBmQyZqMxZrSe3x2qMw0uUixmtFUTR4rSeL2qB4qlxE0USlJsq2YjSeUfSpsSVglPWPNTiI+lTxQ8jimkNEUVtu7VdjsSe1XbS13Y4rcttPBA4qlE6IU7nOjTz6U4WBHautGnDHSmPYAdqehr7A5lbTHap1t/atZ7Xb2qLycGq0J5LFEW2e1KbTPatKODParSWme1Ghap3Ofazz2qu9ifSus+wZ7UxtP9qWgOizjnsT6VA1kfSuwk0/2qu9h7Ucpm6JyRsj6UV1P9n+1FTyi9icjspdlT7KAlFjlIljq5bxZIpiJWhbR8iqSLii/ZW+ccV0NraDA4rPsYxxXRWqDApN2PRoQES0GOlONqB2q+qcUhSp5js5EZ5tx6U02/tWiI809bfNPnsL2ZjPb+1UprUntXU/Ys9qiksBjpU+1RMqJxFxZE9qzprA+ld3NYDniqEunj0o9omcs6BxLWJz0p8Vng9K6h9PA7VAbQL2qk0zH2NijbWo44rYt7VeOKrqoQ1ajnC96bNoJLcuLarjoKZJar6Ui3Yx1pftIbvUK5veJVezBPSmCyHpWghDVajhDdqu9hKmmYpseOlVpbD2rqfsuR0qKSzz2o5xugcZNZY7VSktcdq7Kax9qz5bA+lO6OadA5V7Y+lRG1J7V0raec9KaNP9qbMfYs5z7ET2pw08+ldTHp2e1WV0sHtWbdilh2zjvsBHanx2hUjiutfTQB0qnLZhO1CkDoWKdpCARW7bBQBWSMRmplu9veqZpTaibu5QKryyLWU2oe9V5L/PeoszSVZF6VgarEjNU2u896QXHPWrSMXUTNWHGa0YdtYEd1jvVyK9x3pNM0hNG+qrTjEprJjvvercV2G71NmdCmmTPbA9qrtae1X43D1YEIanz2K5EzE+y+1Fbf2XPaij2iF7I8k2e1GyrGyl2VrY8axCq81fthgiq4SrEPBFFio7m/Y84rpLOPcBXMWDciuu03BArGo7HqYfUvx2xI6VL9jPpWhbou0Va8tcVxuqz0VTMUWmO1PWELWjLtWs64uFTPNNTchNKI4lVFVZp1GeazbrUtueax7jVDzzVxptnPOukbM1yvrVGS4U96xJdRJ71Wa+J71rGmzklXRtPOpqrLKDWWbwnvTDck960jCxk6ty48tQmcjvVYzZ70wtmtUjNzLX2k+tTRTkms6rVuORTsEZO5u2jFsVt2yZArGsE6V0lpGMCuepKx6FHUlSHIpTb57VcRQBSnaK53M67IzHs89qgfTs9q2crS/LjtR7VohwTObk04DtVV7UKeldJcbcVhXkgXNawm2YzikV1VVNTB1ArKlutp61Xa+PrWjhcw9oka80q4NZN1IOaryXpPeqcs5anGFjGdW42eXk1UaY+tOkJaoCprWxyykxGmNMMhNOKUmyixF2NDmnhzSbKXbTsGo8SEVIs5FQbaXFFh3ZcjuT61eguiCOaxhmp0cilYuM2jqbW86c1s29yGxXEw3BXvWpbXxGOaylC52U6x2UbqRRWFDqHHWisfZs61VRw3l0eXVny6PLrtPH5Stsp6Lg1N5dKEoDlLlm20iun0+6Cgc1ycXymtGC4K45rOcLnXRnyndwagABzU51IY61xaX5A61IdQOOtczoHcsTodLcakMHmsS91DOeazpL0sOtUZpy2ea0hRSMKle4XV2WJ5rNklY1I+WNRFK6FFI4pNshLE03mp/LpfLp2M7FfBpcGp/K9qXyqY+UgApcVN5VKI6A5SJRzVy34IqIR1Mi4pMuKsbdlIFxW9b3IAHNcnDKVq4l2QOtYTp3OunUsdV9tAHWoJNQAzzXPG9PrUL3RPes1RNXWZvnUsd6P7U965ozt603z2qvYoz9szfm1HI61kXV1uzzVVpWPeoXy1XGmkZyqNkUshJNVyTVgxk0nlVsYNNlQgmkKmrfk0eVQTyspGPNJ5ftV7yfak8n2phyFIxUnl1e8n2pPJoFyFLy6PLq75NJ5NAchS8uk8urpipPKoFyFTy6Nhq2YqTyvagOUrqMVPG5FL5dATFA0miylwR3oqAKaKVi1JknlUeVVzyxR5YouXyFPyqPLq55dL5dFw5CoI8U4AirPl+1Hl+1Fx8hCCRTtx9ak8v2pfLpD5WQnJphUmrPl0bKLhylQx5o8qrRUUbRRcXIVRFS+V7VZwKcFouPkKvk+1KIvarYQU4IPSjmH7Mp+T7Uohq6I6cIxS5ilTKPk04Q1fEVOEFLmGqRREZp4Q1dEHtThB7UcxapFHYaPKJrQFvThb+1LmH7IzPJPpR5HtWoLf2pfs4pc4/YmX5HtR5Fav2f2pfs3tRzj9iZP2f2o+z1r/Zval+y+1LnD2Bj/Z/aj7PWx9l9qQ2vtR7QPYGP9n9qPI9q1/svtR9lPpT5xexMf7P7UeRWubX2pptvajnD2JkGCk8j2rWNtTTbe1PnJ9iZRg9qTyK1Db+1NNv7U+YXsTMMNIYa0zBTTBRzE+yMzyaDD7VomGmGOnzE+zKHlUVcKCinzC9mQCUetPEgrDF771It771lzj50bYcetLuHtWQL0etL9tHrRzFcyNUuPWk3isk3vvTft3vRzC5kbIcUu8VjC+96d9uHrS5h8yNcuB3qNpQKymvh61A9970cwnNGs04Heo/tIrFe+96iN770uch1Df8AtIp63I9a537b704X3vRzAqh0i3Ap4uB61zi33vTxf+9LmKVRHRi4HrUqziuaF/71Imoe9HMWqqOnWVfWp0cGuZj1D3q1HqA9alyNY1EdEpWnZFYq6iMdacdRHrU8xqpxNjcPWjevrWG2pD1pn9pj1pXD2qOhEi+tOEi1zg1MetPGpj1pXY1VidGHWlDLXPDUx/ep41QetK7GqsToQVp421gJqY9amXUx61N2WqkTbCr7U4IDWOupL61Omoqe9LmZanFmkIgaXyBVRb9T3qQXq+tLnZV4kxgFIYBTPtinvS/al9aamx+6IYBUZhFPNyvrUT3S+tUpslqIjRAVG0YFMe8Ud6rPej1q1NmbcSwVFRMAKqPfD1qvJfj1q1IyckW3YCqzygd6oy3455qhLf8AvVcxhKaNVrgetFYD33PWijmMfaGILr3pwuz61ked70vn+9Y8xycxsi8PrS/bD61jef70efRzD5jXN4fWmm7PrWT5/vSGb3o5hcxrfbPel+2n1rGM/vSGelzhzGwb0+tRNdk96yvOo86jnDmNE3Oe9J9orO82jzaXMK5o/aPelFx71nebS+b70+YLmkLk+tP+0n1rMElOEnvRzDuaQuT604XRHeszzPel833p8wXNZbwjvUyXxHesPzj60onPrRzDU2joV1A+tKdQPrXPC4PrTvtB9aLle0ZuG/PrTDfn1rFM9J59Fxc7Nr7efWnC/PrWH59Hn0rhzs3RqB9acNRPrWB559aPPPrRcftGdEupH1qVdUI71zP2g+tKLo+tF0NVWdUuqn+9UyasR/FXIi6PrThdkd6WhSrM7RNYP96phrH+1XEi9PrThfH1pWRaxDO4XWP9qnjWP9quHF+fWni/PrRyor6yztTrH+1UT6vn+KuP+3n1ppvj607ITxLOqfVc/wAVV31Qn+KuaN4T3phuj60yHXbOibUie9QvqBPesH7SfWmm496dyHVZryXxPeqz3RPes4z0wy0XJc2y61wfWis8ye9FLmJuZ3nUecfWqfmUm+ufnJL3nUedVLzKPMNHOIu+dQZap+ZR5ho5wLfm+9J5lVfMNJvo5gLXme9HmVV30u80cwFrzKPMqr5lL5lHMMtCSlElVRJS76fMItiSl8yqnmUeZRzAW/N96PN96qeZSGSjnAt+dR51UvMo8yjnGXfO96POqj5lHmUc4F7zvejzqo+ZR5lLnAved70ed71R8yjzKOcC951IZqpeZSeZ70c4F3zvel8/3qj5ho8yjnAvif3pRP71n+ZS+bRzgaHn+9OFx71neaaXzafOBoi496d59Zolp3m+9PnC5o+f70edWeJfel833p84XL/nUedVDzPejzKOYC/51IZqo+bR5vvRzgXfO96aZfeqfmUnme9LmAtmT3oqp5nvRRzCKW6jNNzSZrnAfupd1R5pc0wH7qN1MzRmi4D91G6mZozRcB+6jdTM0ZouA/dS7qjzRmi4Eu6jdUefejNFwJd1G+os0ZouBJupN1MzSZouA/dRupmaM0XAfuo3UzNGaLgO3UbqZmlzRcB+6jdTM0ZoAfupN1NzRmgB26jNMzRmlcB+6jdTM0uadwH7qN1MzRmi4Em6l3VFmlzRcCXfRvqLNLmi4Eu+jf71FmjNO4Eu/wB6TfUeaTNFwJd9G6os0ZpXAk30VHmii4DaKKKkAooooAKKKKACiiigAooooAKKKKYBRRRQAUUUUAFFFFABRRRQwCiiikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUwCiiigBRQelFFACUUUUAFFFFABRRRQB//2Q=="/>
+    </g>
+  </g>
+  <g id="window-controls">
+    <use href="#i-minus" x="1345" y="13" width="14" height="14" class="ic" fill="none" stroke="rgba(255,255,255,0.72)"/>
+    <use href="#i-maximize" x="1377" y="13" width="14" height="14" class="ic" fill="none" stroke="rgba(255,255,255,0.72)"/>
+    <use href="#i-x" x="1409" y="13" width="14" height="14" class="ic" fill="none" stroke="rgba(255,255,255,0.72)"/>
+  </g>
+  <g id="first-run">
+    <text x="150" y="198" class="s11 w6 up" fill="rgba(255,255,255,0.60)">PRIMEIRA EXECUÇÃO</text>
+    <text x="150" y="242" class="s34 w6" fill="#FFFFFF">Bem-vindo ao Postil</text>
+    <text x="150" y="274" class="s14_5" fill="rgba(255,255,255,0.84)">Seu hub é um canvas de cards, e cada card é uma extensão.</text>
+    <text x="150" y="296" class="s14_5" fill="rgba(255,255,255,0.84)">Escolha um ponto de partida — dá para mudar tudo depois.</text>
+    <g id="preset-zero">
+      <rect x="150" y="328" width="560" height="100" rx="14" fill="rgba(9,9,15,0.70)"/>
+      <rect x="150.5" y="328.5" width="559" height="99" rx="14" fill="none" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="168.5" y="346.5" width="95" height="63" rx="8" fill="rgba(6,6,12,0.60)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="176.5" y="354.5" width="23" height="21" rx="4" fill="none" stroke="rgba(255,255,255,0.12)"/>
+      <rect x="176.5" y="380.5" width="23" height="21" rx="4" fill="none" stroke="rgba(255,255,255,0.12)"/>
+      <rect x="204.5" y="354.5" width="23" height="21" rx="4" fill="none" stroke="rgba(255,255,255,0.12)"/>
+      <rect x="204.5" y="380.5" width="23" height="21" rx="4" fill="none" stroke="rgba(255,255,255,0.12)"/>
+      <rect x="232.5" y="354.5" width="23" height="21" rx="4" fill="none" stroke="rgba(255,255,255,0.12)"/>
+      <rect x="232.5" y="380.5" width="23" height="21" rx="4" fill="none" stroke="rgba(255,255,255,0.12)"/>
+      <text x="284" y="362" class="s15 w6">Começar do zero</text>
+      <text x="284" y="383" class="s12_5" fill="#B6B6C2">Canvas vazio. Você ativa as extensões que quiser.</text>
+      <text x="284" y="407" class="s11_5" fill="#8C8C9A">Nenhuma extensão ativada</text>
+      <circle cx="680" cy="378" r="8.5" fill="none" stroke="rgba(255,255,255,0.17)" stroke-width="1.5"/>
+    </g>
+    <g id="preset-dev">
+      <rect x="150" y="440" width="560" height="100" rx="14" fill="rgba(9,9,15,0.70)"/>
+      <rect x="150.75" y="440.75" width="558.5" height="98.5" rx="14" fill="none" stroke="rgba(245,154,82,0.8)" stroke-width="1.5"/>
+      <rect x="168.5" y="458.5" width="95" height="63" rx="8" fill="rgba(6,6,12,0.60)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="176" y="466" width="24" height="30" rx="4" fill="rgba(255,255,255,0.22)"/>
+      <rect x="204" y="466" width="24" height="30" rx="4" fill="rgba(255,255,255,0.22)"/>
+      <rect x="232" y="466" width="24" height="30" rx="4" fill="rgba(245,154,82,0.75)"/>
+      <rect x="176" y="500" width="18" height="14" rx="4" fill="rgba(255,255,255,0.12)"/>
+      <rect x="198" y="500" width="30" height="14" rx="4" fill="rgba(255,255,255,0.22)"/>
+      <text x="284" y="474" class="s15 w6">Perfil Dev</text>
+      <rect x="364.98" y="460" width="85" height="18" rx="5" fill="rgba(245,154,82,0.14)"/>
+      <text x="370.98" y="472.96" class="s11 w5" fill="#F59A52">recomendado</text>
+      <text x="284" y="495" class="s12_5" fill="#B6B6C2">Notas, Tarefas, Jira e GitLab já dispostos no canvas.</text>
+      <rect x="284" y="506" width="62" height="20" rx="6" fill="rgba(255,255,255,0.08)"/>
+      <use href="#i-note" x="291" y="510" width="12" height="12" class="ic" fill="none" stroke="#B6B6C2"/>
+      <text x="307" y="520.14" class="s11_5 w5" fill="#B6B6C2">Notas</text>
+      <rect x="352" y="506" width="71" height="20" rx="6" fill="rgba(255,255,255,0.08)"/>
+      <use href="#i-check-circle" x="359" y="510" width="12" height="12" class="ic" fill="none" stroke="#B6B6C2"/>
+      <text x="375" y="520.14" class="s11_5 w5" fill="#B6B6C2">Tarefas</text>
+      <rect x="429" y="506" width="50" height="20" rx="6" fill="rgba(255,255,255,0.08)"/>
+      <use href="#i-kanban" x="436" y="510" width="12" height="12" class="ic" fill="none" stroke="#B6B6C2"/>
+      <text x="452" y="520.14" class="s11_5 w5" fill="#B6B6C2">Jira</text>
+      <rect x="485" y="506" width="66" height="20" rx="6" fill="rgba(255,255,255,0.08)"/>
+      <use href="#i-merge" x="492" y="510" width="12" height="12" class="ic" fill="none" stroke="#B6B6C2"/>
+      <text x="508" y="520.14" class="s11_5 w5" fill="#B6B6C2">GitLab</text>
+      <circle cx="680" cy="490" r="9" fill="#F59A52"/>
+      <use href="#i-check" x="674.5" y="484.5" width="11" height="11" class="ic" fill="none" stroke="#1B1008" stroke-width="3.2"/>
+    </g>
+    <g id="preset-pessoal">
+      <rect x="150" y="552" width="560" height="100" rx="14" fill="rgba(9,9,15,0.70)"/>
+      <rect x="150.5" y="552.5" width="559" height="99" rx="14" fill="none" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="168.5" y="570.5" width="95" height="63" rx="8" fill="rgba(6,6,12,0.60)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="176" y="578" width="38" height="48" rx="4" fill="rgba(255,255,255,0.22)"/>
+      <rect x="218" y="578" width="38" height="48" rx="4" fill="rgba(255,255,255,0.22)"/>
+      <text x="284" y="586" class="s15 w6">Uso pessoal</text>
+      <text x="284" y="607" class="s12_5" fill="#B6B6C2">Notas e Tarefas, sem contas externas.</text>
+      <rect x="284" y="618" width="62" height="20" rx="6" fill="rgba(255,255,255,0.08)"/>
+      <use href="#i-note" x="291" y="622" width="12" height="12" class="ic" fill="none" stroke="#B6B6C2"/>
+      <text x="307" y="632.14" class="s11_5 w5" fill="#B6B6C2">Notas</text>
+      <rect x="352" y="618" width="71" height="20" rx="6" fill="rgba(255,255,255,0.08)"/>
+      <use href="#i-check-circle" x="359" y="622" width="12" height="12" class="ic" fill="none" stroke="#B6B6C2"/>
+      <text x="375" y="632.14" class="s11_5 w5" fill="#B6B6C2">Tarefas</text>
+      <circle cx="680" cy="602" r="8.5" fill="none" stroke="rgba(255,255,255,0.17)" stroke-width="1.5"/>
+    </g>
+    <g id="actions">
+      <rect x="150" y="684" width="300" height="44" rx="12" fill="#F59A52"/>
+      <text x="288" y="711.04" class="s14 w6" fill="#1B1008" text-anchor="middle">Começar com o Perfil Dev</text>
+      <use href="#i-arrow-right" x="412" y="698" width="16" height="16" class="ic" fill="none" stroke="#1B1008" stroke-width="2.4"/>
+      <rect x="462.5" y="684.5" width="139" height="43" rx="12" fill="rgba(9,9,15,0.70)" stroke="rgba(255,255,255,0.17)"/>
+      <text x="532" y="710.86" class="s13_5 w5" text-anchor="middle">Pular por agora</text>
+      <text x="150" y="756" class="s12" fill="rgba(255,255,255,0.62)">Depois, tudo isso fica em Configurações › Extensões.</text>
+    </g>
+  </g>
+  <g id="extensions-panel">
+    <rect x="856.5" y="58.5" width="565" height="823" rx="14" fill="rgba(8,8,14,0.76)" stroke="rgba(255,255,255,0.17)"/>
+    <use href="#i-blocks" x="876" y="77" width="18" height="18" class="ic" fill="none" stroke="#EDEDF0"/>
+    <text x="904" y="91.4" class="s15 w6">Extensões</text>
+    <text x="989.54" y="90.32" class="s12" fill="#8C8C9A">4 no Perfil Dev</text>
+    <use href="#i-x" x="1385.5" y="78.5" width="15" height="15" class="ic" fill="none" stroke="#8C8C9A"/>
+    <rect x="1229.5" y="72.5" width="140" height="27" rx="8" fill="none" stroke="rgba(255,255,255,0.10)"/>
+    <use href="#i-download" x="1240.82" y="79" width="14" height="14" class="ic" fill="none" stroke="#B6B6C2"/>
+    <text x="1259.82" y="90.5" class="s12_5 w5" fill="#B6B6C2">Instalar .wasm…</text>
+    <line x1="857" y1="114.5" x2="1421" y2="114.5" stroke="rgba(255,255,255,0.06)"/>
+    <rect x="876.5" y="130.5" width="525" height="33" rx="8" fill="rgba(255,255,255,0.045)" stroke="rgba(255,255,255,0.10)"/>
+    <use href="#i-search" x="886" y="139.5" width="15" height="15" class="ic" fill="none" stroke="#8C8C9A"/>
+    <text x="909" y="151.68" fill="#8C8C9A">Buscar extensões…</text>
+    <rect x="876.5" y="176.5" width="85" height="23" rx="7" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.17)"/>
+    <text x="885" y="192.32" class="s12 w5">No preset</text>
+    <text x="946" y="191.96" class="s11 w5" fill="#8C8C9A">4</text>
+    <rect x="968.5" y="176.5" width="60" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.10)"/>
+    <text x="977" y="192.32" class="s12" fill="#B6B6C2">Oficiais</text>
+    <rect x="1035.5" y="176.5" width="95" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.10)"/>
+    <text x="1044" y="192.32" class="s12" fill="#B6B6C2">Disponíveis</text>
+    <text x="1115.26" y="191.96" class="s11 w5" fill="#8C8C9A">3</text>
+    <g id="extension-notas">
+      <rect x="876.5" y="216.5" width="525" height="91" rx="12" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="890.5" y="230.5" width="37" height="37" rx="10" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.10)"/>
+      <use href="#i-note" x="900" y="240" width="18" height="18" class="ic" fill="none" stroke="#EDEDF0" stroke-width="1.8"/>
+      <text x="942" y="245" class="s14 w6">Notas</text>
+      <rect x="991.89" y="232" width="44" height="18" rx="5" fill="rgba(255,255,255,0.08)"/>
+      <text x="997.89" y="244.96" class="s11 w5" fill="#B6B6C2">oficial</text>
+      <text x="1043.89" y="245.14" class="m s11_5" fill="#8C8C9A">v0.4.2</text>
+      <text x="942" y="265" class="s12_5" fill="#B6B6C2">Notas em Markdown com pastas, cores, fixadas e arquivo.</text>
+      <circle cx="945.5" cy="286" r="3.5" fill="#5BC98C"/>
+      <text x="954" y="290.14" class="s11_5" fill="#B6B6C2">pronta</text>
+      <rect x="1356" y="232" width="30" height="18" rx="9" fill="#F59A52"/>
+      <circle cx="1377" cy="241" r="6" fill="#1B1008"/>
+    </g>
+    <g id="extension-tarefas">
+      <rect x="876.5" y="318.5" width="525" height="91" rx="12" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="890.5" y="332.5" width="37" height="37" rx="10" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.10)"/>
+      <use href="#i-check-circle" x="900" y="342" width="18" height="18" class="ic" fill="none" stroke="#EDEDF0" stroke-width="1.8"/>
+      <text x="942" y="347" class="s14 w6">Tarefas</text>
+      <rect x="1002.7" y="334" width="44" height="18" rx="5" fill="rgba(255,255,255,0.08)"/>
+      <text x="1008.7" y="346.96" class="s11 w5" fill="#B6B6C2">oficial</text>
+      <text x="1054.7" y="347.14" class="m s11_5" fill="#8C8C9A">v0.4.0</text>
+      <text x="942" y="367" class="s12_5" fill="#B6B6C2">Tarefas com linguagem natural, lembretes e repetição.</text>
+      <circle cx="945.5" cy="388" r="3.5" fill="#5BC98C"/>
+      <text x="954" y="392.14" class="s11_5" fill="#B6B6C2">pronta</text>
+      <rect x="1356" y="334" width="30" height="18" rx="9" fill="#F59A52"/>
+      <circle cx="1377" cy="343" r="6" fill="#1B1008"/>
+    </g>
+    <g id="extension-jira">
+      <rect x="876.5" y="420.5" width="525" height="91" rx="12" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="890.5" y="434.5" width="37" height="37" rx="10" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.10)"/>
+      <use href="#i-kanban" x="900" y="444" width="18" height="18" class="ic" fill="none" stroke="#EDEDF0" stroke-width="1.8"/>
+      <text x="942" y="449" class="s14 w6">Jira</text>
+      <rect x="977.25" y="436" width="44" height="18" rx="5" fill="rgba(255,255,255,0.08)"/>
+      <text x="983.25" y="448.96" class="s11 w5" fill="#B6B6C2">oficial</text>
+      <text x="1029.25" y="449.14" class="m s11_5" fill="#8C8C9A">v0.3.1</text>
+      <text x="942" y="469" class="s12_5" fill="#B6B6C2">Issues, timesheet semanal, apontar horas e timer.</text>
+      <circle cx="945.5" cy="490" r="3.5" fill="#E9C046"/>
+      <text x="954" y="494.14" class="s11_5" fill="#E9C046">falta token</text>
+      <rect x="1356" y="436" width="30" height="18" rx="9" fill="#F59A52"/>
+      <circle cx="1377" cy="445" r="6" fill="#1B1008"/>
+      <rect x="1288.5" y="474.5" width="97" height="25" rx="8" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.17)"/>
+      <use href="#i-key" x="1299.98" y="480" width="14" height="14" class="ic" fill="none" stroke="#EDEDF0"/>
+      <text x="1318.98" y="491.5" class="s12_5 w5">Conectar</text>
+    </g>
+    <g id="extension-gitlab">
+      <rect x="876.5" y="522.5" width="525" height="91" rx="12" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="890.5" y="536.5" width="37" height="37" rx="10" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.10)"/>
+      <use href="#i-merge" x="900" y="546" width="18" height="18" class="ic" fill="none" stroke="#EDEDF0" stroke-width="1.8"/>
+      <text x="942" y="551" class="s14 w6">GitLab</text>
+      <rect x="995.81" y="538" width="44" height="18" rx="5" fill="rgba(255,255,255,0.08)"/>
+      <text x="1001.81" y="550.96" class="s11 w5" fill="#B6B6C2">oficial</text>
+      <text x="1047.81" y="551.14" class="m s11_5" fill="#8C8C9A">v0.2.0</text>
+      <text x="942" y="571" class="s12_5" fill="#B6B6C2">Merge requests e issues dos seus projetos.</text>
+      <circle cx="945.5" cy="592" r="3.5" fill="#E9C046"/>
+      <text x="954" y="596.14" class="s11_5" fill="#E9C046">falta token</text>
+      <rect x="1356" y="538" width="30" height="18" rx="9" fill="#F59A52"/>
+      <circle cx="1377" cy="547" r="6" fill="#1B1008"/>
+      <rect x="1288.5" y="576.5" width="97" height="25" rx="8" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.17)"/>
+      <use href="#i-key" x="1299.98" y="582" width="14" height="14" class="ic" fill="none" stroke="#EDEDF0"/>
+      <text x="1318.98" y="593.5" class="s12_5 w5">Conectar</text>
+    </g>
+    <g id="store-entry">
+      <rect x="876.5" y="624.5" width="525" height="59" rx="12" fill="none" stroke="rgba(255,255,255,0.10)"/>
+      <rect x="892" y="638" width="32" height="32" rx="9" fill="rgba(245,154,82,0.14)"/>
+      <use href="#i-sparkle" x="900" y="646" width="16" height="16" class="ic" fill="none" stroke="#F59A52"/>
+      <text x="940" y="651" class="s13_5 w6">Explorar a loja de extensões</text>
+      <text x="940" y="669" class="s12" fill="#8C8C9A">Em breve  ·  extensões da comunidade</text>
+      <use href="#i-chevron-right" x="1370" y="646" width="16" height="16" class="ic" fill="none" stroke="#8C8C9A"/>
+    </g>
+    <use href="#i-shield" x="878" y="849" width="13" height="13" class="ic" fill="none" stroke="#8C8C9A"/>
+    <text x="898" y="860.14" class="s11_5" fill="#8C8C9A">Cada extensão é um módulo WASM isolado: só acessa o que declara.</text>
+  </g>
+</svg>

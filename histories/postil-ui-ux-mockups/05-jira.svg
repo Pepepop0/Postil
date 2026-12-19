@@ -1,0 +1,314 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900">
+  <!-- Postil UI/UX mockup. Tokens, layout rules and decisions: README.md. Only rounded rects, 1px borders, flat/translucent fills, text and line icons. -->
+  <title>Postil — Jira (card expandido)</title>
+  <defs>
+    <style>
+      svg { fill: #EDEDF0; }
+      text { font-family: Inter, 'Adwaita Sans', system-ui, sans-serif; font-size: 13px; }
+      .m { font-family: 'JetBrains Mono', 'MesloLGS Nerd Font Mono', 'Adwaita Mono', monospace; }
+      .s10_5 { font-size: 10.5px; }
+      .s11 { font-size: 11px; }
+      .s11_5 { font-size: 11.5px; }
+      .s12 { font-size: 12px; }
+      .s12_5 { font-size: 12.5px; }
+      .s13_5 { font-size: 13.5px; }
+      .s21 { font-size: 21px; }
+      .s22 { font-size: 22px; }
+      .w5 { font-weight: 500; }
+      .w6 { font-weight: 600; }
+      .w7 { font-weight: 700; }
+      .up { letter-spacing: 0.06em; }
+      .it { font-style: italic; }
+      .ic { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-kanban" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-chevrons-up" viewBox="0 0 24 24"><path d="m17 11-5-5-5 5"/><path d="m17 18-5-5-5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-equal" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  </defs>
+  <g id="app-background">
+    <rect x="0" y="0" width="1440" height="900" fill="#0A0A0C"/>
+  </g>
+  <g id="top-row">
+    <g id="expanded-path">
+      <text x="720" y="21.32" xml:space="preserve" class="s12" fill="#7C7C87" text-anchor="middle"><tspan fill="#7C7C87">Hub</tspan><tspan fill="#55555F">   ›   </tspan><tspan fill="#A9A9B2">Jira</tspan></text>
+    </g>
+    <g id="top-actions">
+      <use href="#i-search" x="1273" y="10" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2" stroke-width="1.7"/>
+      <use href="#i-settings" x="1299" y="10" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2" stroke-width="1.7"/>
+      <use href="#i-bell" x="1325" y="10" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2" stroke-width="1.7"/>
+      <circle cx="1337.5" cy="11.5" r="3" fill="#F59A52" stroke="#0A0A0C" stroke-width="1.5"/>
+    </g>
+    <g id="window-controls">
+      <use href="#i-minus" x="1365.5" y="10.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87" stroke-width="1.7"/>
+      <use href="#i-maximize" x="1389.5" y="10.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87" stroke-width="1.7"/>
+      <use href="#i-x" x="1413.5" y="10.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87" stroke-width="1.7"/>
+    </g>
+  </g>
+  <g id="card-jira-expanded">
+    <rect x="18.5" y="46.5" width="1403" height="834" rx="12" fill="#121215" stroke="rgba(255,255,255,0.08)"/>
+    <use href="#i-kanban" x="32" y="58" width="16" height="16" class="ic" fill="none" stroke="#A9A9B2"/>
+    <text x="56" y="70.68" class="w6">Jira</text>
+    <text x="87.44" y="70.32" class="s12" fill="#7C7C87">postil.atlassian.net</text>
+    <use href="#i-more" x="1393.5" y="58.5" width="15" height="15" class="ic" fill="none" stroke="#7C7C87"/>
+    <use href="#i-collapse" x="1367.5" y="58.5" width="15" height="15" class="ic" fill="none" stroke="#7C7C87"/>
+    <line x1="19" y1="86.5" x2="1421" y2="86.5" stroke="rgba(255,255,255,0.05)"/>
+    <use href="#i-refresh" x="1335.5" y="58.5" width="15" height="15" class="ic" fill="none" stroke="#7C7C87"/>
+    <rect x="1187.5" y="52.5" width="134" height="27" rx="8" fill="none" stroke="rgba(255,255,255,0.08)"/>
+    <use href="#i-activity" x="1199.1" y="59" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2"/>
+    <text x="1218.1" y="70.5" class="s12_5 w5" fill="#A9A9B2">Testar conexão</text>
+    <text x="1173" y="70.32" class="s12" fill="#A9A9B2" text-anchor="end">Conectado</text>
+    <circle cx="1100.83" cy="66" r="3.5" fill="#5BC98C"/>
+    <g id="issue-list">
+      <rect x="30.5" y="98.5" width="515" height="31" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)"/>
+      <use href="#i-search" x="40" y="106.5" width="15" height="15" class="ic" fill="none" stroke="#7C7C87"/>
+      <text x="63" y="118.68" fill="#7C7C87">Buscar por texto ou chave (POST-142)…</text>
+      <rect x="524.5" y="105.5" width="13" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+      <text x="531" y="117.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">/</text>
+      <rect x="30.5" y="138.5" width="120" height="23" rx="7" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.14)"/>
+      <text x="39" y="154.32" class="s12 w5">Minhas abertas</text>
+      <text x="132.43" y="153.96" class="s11 w5" fill="#7C7C87">11</text>
+      <rect x="156.5" y="138.5" width="88" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="165" y="154.32" class="s12" fill="#A9A9B2">Minha sprint</text>
+      <rect x="250.5" y="138.5" width="102" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="259" y="154.32" class="s12" fill="#A9A9B2">Em andamento</text>
+      <rect x="358.5" y="138.5" width="84" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="367" y="154.32" class="s12" fill="#A9A9B2">Atualizadas</text>
+      <rect x="30.5" y="168.5" width="111" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="39" y="184.32" class="s12" fill="#A9A9B2">Criadas por mim</text>
+      <rect x="147.5" y="168.5" width="87" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="156" y="184.32" class="s12" fill="#A9A9B2">Observando</text>
+      <rect x="240.5" y="168.5" width="82" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="249" y="184.32" class="s12" fill="#A9A9B2">Concluídas</text>
+      <rect x="328.5" y="168.5" width="61" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="337" y="184.32" class="s12" fill="#A9A9B2">Apontei</text>
+      <rect x="395.5" y="168.5" width="70" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="404" y="184.32" class="s12" fill="#A9A9B2">Recentes</text>
+      <rect x="471.5" y="168.5" width="51" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <text x="480" y="184.32" class="s12" fill="#A9A9B2">Horas</text>
+      <line x1="19" y1="204.5" x2="558" y2="204.5" stroke="rgba(255,255,255,0.05)"/>
+      <rect x="30" y="212" width="516" height="48" rx="8" fill="rgba(255,255,255,0.07)"/>
+      <rect x="40" y="220" width="14" height="14" rx="4" fill="#5BC98C"/>
+      <use href="#i-bookmark" x="42.5" y="222.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="231" class="w5">Paleta de comandos global (Ctrl+K)</text>
+      <rect x="446" y="218" width="90" height="18" rx="5" fill="rgba(91,157,245,0.14)"/>
+      <text x="452" y="230.96" class="s11 w5" fill="#5B9DF5">Em andamento</text>
+      <use href="#i-chevron-up" x="41" y="240" width="12" height="12" class="ic" fill="none" stroke="#F2A03D" stroke-width="2.6"/>
+      <text x="64" y="251" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-142</tspan>  ·  Alta  ·  há 12 min</text>
+      <rect x="40" y="272" width="14" height="14" rx="4" fill="#F0616D"/>
+      <use href="#i-minus" x="42.5" y="274.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="283" class="w5">Timer não para ao fechar o card do Jira</text>
+      <rect x="446" y="270" width="90" height="18" rx="5" fill="rgba(91,157,245,0.14)"/>
+      <text x="452" y="282.96" class="s11 w5" fill="#5B9DF5">Em andamento</text>
+      <use href="#i-chevrons-up" x="41" y="292" width="12" height="12" class="ic" fill="none" stroke="#F0616D" stroke-width="2.6"/>
+      <text x="64" y="303" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-138</tspan>  ·  Crítica  ·  há 2 h</text>
+      <rect x="40" y="324" width="14" height="14" rx="4" fill="#5B9DF5"/>
+      <use href="#i-check" x="42.5" y="326.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="335" class="w5">Exportar relatório de horas em CSV</text>
+      <rect x="486" y="322" width="50" height="18" rx="5" fill="rgba(255,255,255,0.07)"/>
+      <text x="492" y="334.96" class="s11 w5" fill="#A9A9B2">A fazer</text>
+      <use href="#i-equal" x="41" y="344" width="12" height="12" class="ic" fill="none" stroke="#E9C046" stroke-width="2.6"/>
+      <text x="64" y="355" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-131</tspan>  ·  Média  ·  ontem</text>
+      <rect x="40" y="376" width="14" height="14" rx="4" fill="#5BC98C"/>
+      <use href="#i-bookmark" x="42.5" y="378.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="387" class="w5">Presets de onboarding: Perfil Dev e Uso pessoal</text>
+      <rect x="486" y="374" width="50" height="18" rx="5" fill="rgba(255,255,255,0.07)"/>
+      <text x="492" y="386.96" class="s11 w5" fill="#A9A9B2">A fazer</text>
+      <use href="#i-equal" x="41" y="396" width="12" height="12" class="ic" fill="none" stroke="#E9C046" stroke-width="2.6"/>
+      <text x="64" y="407" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-127</tspan>  ·  Média  ·  ontem</text>
+      <rect x="40" y="428" width="14" height="14" rx="4" fill="#5BC98C"/>
+      <use href="#i-bookmark" x="42.5" y="430.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="439" class="w5">Arrastar para reordenar linhas da lista</text>
+      <rect x="466" y="426" width="70" height="18" rx="5" fill="rgba(91,157,245,0.14)"/>
+      <text x="472" y="438.96" class="s11 w5" fill="#5B9DF5">Em revisão</text>
+      <use href="#i-chevron-down" x="41" y="448" width="12" height="12" class="ic" fill="none" stroke="#5B9DF5" stroke-width="2.6"/>
+      <text x="64" y="459" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-119</tspan>  ·  Baixa  ·  seg</text>
+      <rect x="40" y="480" width="14" height="14" rx="4" fill="#5B9DF5"/>
+      <use href="#i-check" x="42.5" y="482.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="491" class="w5">Toast com ação Desfazer nas Tarefas</text>
+      <rect x="466" y="478" width="70" height="18" rx="5" fill="rgba(91,157,245,0.14)"/>
+      <text x="472" y="490.96" class="s11 w5" fill="#5B9DF5">Em revisão</text>
+      <use href="#i-equal" x="41" y="500" width="12" height="12" class="ic" fill="none" stroke="#E9C046" stroke-width="2.6"/>
+      <text x="64" y="511" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-115</tspan>  ·  Média  ·  seg</text>
+      <rect x="40" y="532" width="14" height="14" rx="4" fill="#5B9DF5"/>
+      <use href="#i-check" x="42.5" y="534.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="543" class="w5">Atualizar SDK das extensões para 0.4</text>
+      <rect x="486" y="530" width="50" height="18" rx="5" fill="rgba(255,255,255,0.07)"/>
+      <text x="492" y="542.96" class="s11 w5" fill="#A9A9B2">A fazer</text>
+      <use href="#i-chevron-down" x="41" y="552" width="12" height="12" class="ic" fill="none" stroke="#5B9DF5" stroke-width="2.6"/>
+      <text x="64" y="563" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-98</tspan>  ·  Baixa  ·  11 dez</text>
+      <rect x="40" y="584" width="14" height="14" rx="4" fill="#F0616D"/>
+      <use href="#i-minus" x="42.5" y="586.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="595" class="w5">Filtro por cor some ao trocar de pasta</text>
+      <rect x="486" y="582" width="50" height="18" rx="5" fill="rgba(255,255,255,0.07)"/>
+      <text x="492" y="594.96" class="s11 w5" fill="#A9A9B2">A fazer</text>
+      <use href="#i-chevron-up" x="41" y="604" width="12" height="12" class="ic" fill="none" stroke="#F2A03D" stroke-width="2.6"/>
+      <text x="64" y="615" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-93</tspan>  ·  Alta  ·  10 dez</text>
+      <rect x="40" y="636" width="14" height="14" rx="4" fill="#5BC98C"/>
+      <use href="#i-bookmark" x="42.5" y="638.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="647" class="w5">Modo Organizar: arrastar e redimensionar cards</text>
+      <rect x="486" y="634" width="50" height="18" rx="5" fill="rgba(255,255,255,0.07)"/>
+      <text x="492" y="646.96" class="s11 w5" fill="#A9A9B2">A fazer</text>
+      <use href="#i-chevron-down" x="41" y="656" width="12" height="12" class="ic" fill="none" stroke="#5B9DF5" stroke-width="2.6"/>
+      <text x="64" y="667" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-87</tspan>  ·  Baixa  ·  9 dez</text>
+      <rect x="40" y="688" width="14" height="14" rx="4" fill="#5BC98C"/>
+      <use href="#i-bookmark" x="42.5" y="690.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="699" class="w5">Notas: colar imagem da área de transferência</text>
+      <rect x="446" y="686" width="90" height="18" rx="5" fill="rgba(91,157,245,0.14)"/>
+      <text x="452" y="698.96" class="s11 w5" fill="#5B9DF5">Em andamento</text>
+      <use href="#i-equal" x="41" y="708" width="12" height="12" class="ic" fill="none" stroke="#E9C046" stroke-width="2.6"/>
+      <text x="64" y="719" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-84</tspan>  ·  Média  ·  8 dez</text>
+      <rect x="40" y="740" width="14" height="14" rx="4" fill="#F0616D"/>
+      <use href="#i-minus" x="42.5" y="742.5" width="9" height="9" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="64" y="751" class="w5">Lembretes de tarefas não disparam após suspender</text>
+      <rect x="486" y="738" width="50" height="18" rx="5" fill="rgba(255,255,255,0.07)"/>
+      <text x="492" y="750.96" class="s11 w5" fill="#A9A9B2">A fazer</text>
+      <use href="#i-chevron-up" x="41" y="760" width="12" height="12" class="ic" fill="none" stroke="#F2A03D" stroke-width="2.6"/>
+      <text x="64" y="771" xml:space="preserve" class="s11_5" fill="#7C7C87"><tspan class="m">POST-79</tspan>  ·  Alta  ·  7 dez</text>
+      <line x1="19" y1="845.5" x2="558" y2="845.5" stroke="rgba(255,255,255,0.05)"/>
+      <text x="34" y="867.14" class="s11_5" fill="#7C7C87">11 issues  ·  atualizado há 1 min</text>
+      <text x="542" y="867.14" class="s11_5" fill="#55555F" text-anchor="end">↑↓ navegar    ↵ abrir</text>
+    </g>
+    <line x1="558.5" y1="87" x2="558.5" y2="880" stroke="rgba(255,255,255,0.05)"/>
+    <g id="issue-detail">
+      <rect x="582.5" y="100.5" width="815" height="39" rx="9" fill="rgba(245,154,82,0.1)" stroke="rgba(245,154,82,0.3)"/>
+      <circle cx="597" cy="120" r="4" fill="#F59A52"/>
+      <circle cx="597" cy="120" r="7" fill="none" stroke="rgba(245,154,82,0.35)" stroke-width="1.5"/>
+      <text x="612" y="124.68" xml:space="preserve"><tspan class="m w5 s12" fill="#F59A52">POST-142</tspan>  <tspan class="m w6" fill="#EDEDF0">0:42:07</tspan>   <tspan class="s12" fill="#A9A9B2">Paleta de comandos global (Ctrl+K)  ·  iniciado às 14:05</tspan></text>
+      <rect x="1328.5" y="108.5" width="63" height="23" rx="7" fill="rgba(245,154,82,0.16)" stroke="rgba(245,154,82,0.4)"/>
+      <rect x="1338" y="116" width="8" height="8" rx="2" fill="#F59A52"/>
+      <text x="1352" y="124.32" class="s12 w6" fill="#F59A52">Parar</text>
+      <rect x="582" y="162" width="16" height="16" rx="4" fill="#5BC98C"/>
+      <use href="#i-bookmark" x="584.5" y="164.5" width="11" height="11" class="ic" fill="none" stroke="#0A0A0C" stroke-width="3.6"/>
+      <text x="606" y="174.5" xml:space="preserve" class="s12_5" fill="#7C7C87"><tspan class="m" fill="#A9A9B2">POST-142</tspan>   ·   História   ·   Sprint 24</text>
+      <rect x="1282.5" y="156.5" width="115" height="27" rx="8" fill="none" stroke="rgba(255,255,255,0.08)"/>
+      <use href="#i-external" x="1293.77" y="163" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2"/>
+      <text x="1312.77" y="174.5" class="s12_5 w5" fill="#A9A9B2">Abrir no Jira</text>
+      <text x="582" y="212" class="s21 w6">Paleta de comandos global (Ctrl+K)</text>
+      <rect x="582" y="228" width="90" height="20" rx="5" fill="rgba(91,157,245,0.14)"/>
+      <text x="588" y="241.96" class="s11 w5" fill="#5B9DF5">Em andamento</text>
+      <use href="#i-chevron-up" x="684" y="231" width="14" height="14" class="ic" fill="none" stroke="#F2A03D" stroke-width="2.6"/>
+      <text x="702" y="242.32" class="s12" fill="#A9A9B2">Alta</text>
+      <circle cx="749.02" cy="238" r="9" fill="rgba(245,154,82,0.18)" stroke="rgba(245,154,82,0.45)"/>
+      <text x="749.02" y="241.78" class="s10_5 w6" fill="#F59A52" text-anchor="middle">H</text>
+      <text x="764.02" y="242.32" class="s12" fill="#A9A9B2">Hay</text>
+      <text x="802.24" y="242.32" class="s12" fill="#7C7C87">atualizada há 12 min</text>
+      <line x1="582" y1="268.5" x2="1398" y2="268.5" stroke="rgba(255,255,255,0.05)"/>
+      <line x1="1054.5" y1="269" x2="1054.5" y2="880" stroke="rgba(255,255,255,0.05)"/>
+      <g id="description-comments">
+        <text x="582" y="298" class="s11 w6 up" fill="#7C7C87">DESCRIÇÃO</text>
+        <text x="582" y="324" class="s13_5">Abrir com Ctrl+K em qualquer tela. A paleta busca cards, notas,</text>
+        <text x="582" y="346" class="s13_5">tarefas e issues, e executa ações das extensões: criar nota, criar</text>
+        <text x="582" y="368" class="s13_5">tarefa, apontar horas.</text>
+        <circle cx="588" cy="391.5" r="2" fill="#7C7C87"/>
+        <text x="602" y="396" class="s13_5" fill="#A9A9B2">Busca difusa com destaque do trecho encontrado</text>
+        <circle cx="588" cy="413.5" r="2" fill="#7C7C87"/>
+        <text x="602" y="418" class="s13_5" fill="#A9A9B2">Grupos: Ações, Notas, Tarefas, Jira e Ir para</text>
+        <circle cx="588" cy="435.5" r="2" fill="#7C7C87"/>
+        <text x="602" y="440" class="s13_5" fill="#A9A9B2">Enter abre no card; Ctrl+Enter abre expandido</text>
+        <text x="582" y="488" class="s11 w6 up" fill="#7C7C87">COMENTÁRIOS</text>
+        <text x="677.11" y="488" class="s11 w5" fill="#55555F">3</text>
+        <circle cx="594" cy="520" r="12" fill="rgba(91,201,140,0.18)" stroke="rgba(91,201,140,0.45)"/>
+        <text x="594" y="523.78" class="s10_5 w6" fill="#5BC98C" text-anchor="middle">RL</text>
+        <text x="618" y="518" class="w5">Rafael Lima</text>
+        <text x="698.22" y="518" class="s11_5" fill="#7C7C87">ontem</text>
+        <text x="618" y="538" fill="#A9A9B2">Dá para reaproveitar o índice de busca das Notas.</text>
+        <circle cx="594" cy="576" r="12" fill="rgba(164,139,247,0.18)" stroke="rgba(164,139,247,0.45)"/>
+        <text x="594" y="579.78" class="s10_5 w6" fill="#A48BF7" text-anchor="middle">MD</text>
+        <text x="618" y="574" class="w5">Marina Duarte</text>
+        <text x="714.09" y="574" class="s11_5" fill="#7C7C87">há 2 h</text>
+        <text x="618" y="594" fill="#A9A9B2">Vale limitar a 8 resultados por grupo para a lista não rolar demais.</text>
+        <circle cx="594" cy="632" r="12" fill="rgba(245,154,82,0.18)" stroke="rgba(245,154,82,0.45)"/>
+        <text x="594" y="635.78" class="s10_5 w6" fill="#F59A52" text-anchor="middle">H</text>
+        <text x="618" y="630" class="w5">Você</text>
+        <text x="657.51" y="630" class="s11_5" fill="#7C7C87">há 40 min</text>
+        <text x="618" y="650" fill="#A9A9B2">Feito. Falta só o Ctrl+Enter para abrir expandido.</text>
+        <rect x="582.5" y="682.5" width="451" height="35" rx="10" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)"/>
+        <use href="#i-message" x="592" y="692.5" width="15" height="15" class="ic" fill="none" stroke="#7C7C87"/>
+        <text x="615" y="704.68" fill="#7C7C87">Escrever um comentário…</text>
+        <rect x="984.5" y="691.5" width="41" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1005" y="703.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">Ctrl ↵</text>
+      </g>
+      <g id="time-tracking">
+        <text x="1074" y="298" class="s11 w6 up" fill="#7C7C87">TEMPO</text>
+        <text x="1074" y="332" class="s22 w6">6h 30m</text>
+        <text x="1163.41" y="332" class="s12" fill="#7C7C87">de 8h estimadas</text>
+        <text x="1398" y="332" class="s12 w5" fill="#A9A9B2" text-anchor="end">81%</text>
+        <rect x="1074" y="346" width="324" height="6" rx="3" fill="rgba(255,255,255,0.07)"/>
+        <rect x="1074" y="346" width="263.25" height="6" rx="3" fill="#F59A52"/>
+        <rect x="1339.25" y="346" width="28.35" height="6" rx="3" fill="rgba(245,154,82,0.4)"/>
+        <text x="1074" y="368" class="s11_5" fill="#7C7C87">restam 1h 30m</text>
+        <text x="1398" y="368" class="s11_5" fill="#F59A52" text-anchor="end">+ 0:42 em curso</text>
+      </g>
+      <g id="worklog-form">
+        <text x="1074" y="404" class="s11 w6 up" fill="#7C7C87">APONTAR HORAS</text>
+        <text x="1074" y="428" class="s11_5" fill="#7C7C87">Duração</text>
+        <rect x="1074.5" y="438.5" width="40" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1083" y="454.32" class="s12" fill="#A9A9B2">15m</text>
+        <rect x="1120.5" y="438.5" width="43" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1129" y="454.32" class="s12" fill="#A9A9B2">30m</text>
+        <rect x="1169.5" y="438.5" width="29" height="23" rx="7" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.14)"/>
+        <text x="1178" y="454.32" class="s12 w5">1h</text>
+        <rect x="1204.5" y="438.5" width="32" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1213" y="454.32" class="s12" fill="#A9A9B2">2h</text>
+        <rect x="1242.5" y="438.5" width="32" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1251" y="454.32" class="s12" fill="#A9A9B2">4h</text>
+        <rect x="1280.5" y="438.5" width="32" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1289" y="454.32" class="s12" fill="#A9A9B2">8h</text>
+        <rect x="1319.5" y="438.5" width="78" height="23" rx="7" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1328" y="454.32" class="s12" fill="#55555F">ou 1h 30m</text>
+        <text x="1074" y="482" class="s11_5" fill="#7C7C87">Dias</text>
+        <text x="1398" y="482" class="s11_5" fill="#55555F" text-anchor="end">seg 14, ter 15 e qua 16 dez</text>
+        <rect x="1074.5" y="492.5" width="41" height="27" rx="7" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.14)"/>
+        <text x="1095" y="510.32" class="s12 w5" text-anchor="middle">Seg</text>
+        <rect x="1121.5" y="492.5" width="41" height="27" rx="7" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.14)"/>
+        <text x="1142" y="510.32" class="s12 w5" text-anchor="middle">Ter</text>
+        <rect x="1168.5" y="492.5" width="41" height="27" rx="7" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.14)"/>
+        <text x="1189" y="510.32" class="s12 w5" text-anchor="middle">Qua</text>
+        <circle cx="1189" cy="516" r="1.5" fill="#F59A52"/>
+        <rect x="1215.5" y="492.5" width="41" height="27" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1236" y="510.32" class="s12" fill="#A9A9B2" text-anchor="middle">Qui</text>
+        <rect x="1262.5" y="492.5" width="41" height="27" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1283" y="510.32" class="s12" fill="#A9A9B2" text-anchor="middle">Sex</text>
+        <rect x="1309.5" y="492.5" width="41" height="27" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1330" y="510.32" class="s12" fill="#55555F" text-anchor="middle">Sáb</text>
+        <rect x="1356.5" y="492.5" width="41" height="27" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+        <text x="1377" y="510.32" class="s12" fill="#55555F" text-anchor="middle">Dom</text>
+        <text x="1074" y="540" class="s11_5" fill="#7C7C87">Comentário</text>
+        <rect x="1074.5" y="550.5" width="323" height="31" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)"/>
+        <use href="#i-message" x="1084" y="558.5" width="15" height="15" class="ic" fill="none" stroke="#7C7C87"/>
+        <text x="1107" y="570.68">Implementação da paleta</text>
+        <rect x="1074" y="596" width="324" height="40" rx="10" fill="#F59A52"/>
+        <text x="1236" y="620.86" class="s13_5 w6" fill="#1B1008" text-anchor="middle">Apontar 1h × 3 dias (3h)</text>
+      </g>
+      <g id="recent-worklogs">
+        <text x="1074" y="674" class="s11 w6 up" fill="#7C7C87">ÚLTIMOS APONTAMENTOS</text>
+        <text x="1239.22" y="674" class="s11 w5" fill="#55555F">3</text>
+        <text x="1074" y="701" class="s12" fill="#7C7C87">qua, 16 dez</text>
+        <text x="1158" y="701" class="s12_5" fill="#A9A9B2">Protótipo da busca difusa</text>
+        <text x="1398" y="701" class="s12_5 w5" text-anchor="end">2h 15m</text>
+        <text x="1074" y="731" class="s12" fill="#7C7C87">ter, 15 dez</text>
+        <text x="1158" y="731" class="s12_5" fill="#A9A9B2">Estrutura da paleta e atalhos</text>
+        <text x="1398" y="731" class="s12_5 w5" text-anchor="end">3h</text>
+        <text x="1074" y="761" class="s12" fill="#7C7C87">seg, 14 dez</text>
+        <text x="1158" y="761" class="s12_5" fill="#A9A9B2">Refinamento com o time</text>
+        <text x="1398" y="761" class="s12_5 w5" text-anchor="end">1h 15m</text>
+      </g>
+    </g>
+  </g>
+</svg>

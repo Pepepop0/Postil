@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900">
+  <!-- Postil UI/UX mockup. Tokens, layout rules and decisions: README.md. Only rounded rects, 1px borders, flat/translucent fills, text and line icons. -->
+  <title>Postil — Hub vazio (primeira abertura)</title>
+  <defs>
+    <style>
+      svg { fill: #EDEDF0; }
+      text { font-family: Inter, 'Adwaita Sans', system-ui, sans-serif; font-size: 13px; }
+      .m { font-family: 'JetBrains Mono', 'MesloLGS Nerd Font Mono', 'Adwaita Mono', monospace; }
+      .s10_5 { font-size: 10.5px; }
+      .s12 { font-size: 12px; }
+      .s13_5 { font-size: 13.5px; }
+      .s21 { font-size: 21px; }
+      .w5 { font-weight: 500; }
+      .w6 { font-weight: 600; }
+      .w7 { font-weight: 700; }
+      .up { letter-spacing: 0.06em; }
+      .it { font-style: italic; }
+      .ic { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-kanban" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+  </defs>
+  <g id="app-background">
+    <rect x="0" y="0" width="1440" height="900" fill="#0A0A0C"/>
+  </g>
+  <g id="top-row">
+    <g id="top-actions">
+      <use href="#i-search" x="1273" y="10" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2" stroke-width="1.7"/>
+      <use href="#i-settings" x="1299" y="10" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2" stroke-width="1.7"/>
+      <use href="#i-bell" x="1325" y="10" width="14" height="14" class="ic" fill="none" stroke="#A9A9B2" stroke-width="1.7"/>
+    </g>
+    <g id="window-controls">
+      <use href="#i-minus" x="1365.5" y="10.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87" stroke-width="1.7"/>
+      <use href="#i-maximize" x="1389.5" y="10.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87" stroke-width="1.7"/>
+      <use href="#i-x" x="1413.5" y="10.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87" stroke-width="1.7"/>
+    </g>
+  </g>
+  <g id="start-guide">
+    <rect x="694.5" y="300.5" width="51" height="51" rx="14" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.14)"/>
+    <use href="#i-blocks" x="709" y="315" width="22" height="22" class="ic" fill="none" stroke="#EDEDF0" stroke-width="1.7"/>
+    <text x="720" y="392" class="s21 w6" text-anchor="middle">Seu hub começa vazio</text>
+    <text x="720" y="422" class="s13_5" fill="#A9A9B2" text-anchor="middle">O Postil só mostra cards, e cada card vem de uma extensão.</text>
+    <text x="720" y="444" xml:space="preserve" class="s13_5" fill="#A9A9B2" text-anchor="middle">Ative as que quiser em <tspan class="w5" fill="#EDEDF0">Configurações › Extensões</tspan> e os cards aparecem aqui.</text>
+    <rect x="613.5" y="476" width="213" height="36" rx="9" fill="#F59A52"/>
+    <use href="#i-settings" x="627.5" y="487" width="14" height="14" class="ic" fill="none" stroke="#1B1008" stroke-width="2.2"/>
+    <text x="648.5" y="498.68" class="w6" fill="#1B1008">Abrir Configurações</text>
+    <rect x="782.5" y="485" width="34" height="18" rx="5" fill="rgba(0,0,0,0.16)"/>
+    <text x="799.5" y="497.78" class="s10_5 w6" fill="#1B1008" text-anchor="middle">Ctrl ,</text>
+    <text x="558.07" y="548.32" class="s12" fill="#7C7C87">ou pressione</text>
+    <rect x="639.75" y="535.5" width="38" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+    <text x="658.75" y="547.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">Ctrl K</text>
+    <text x="684.25" y="548.32" class="s12" fill="#7C7C87">ou</text>
+    <rect x="705.04" y="535.5" width="13" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
+    <text x="711.54" y="547.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">/</text>
+    <text x="726.54" y="548.32" class="s12" fill="#7C7C87">para pesquisar e executar</text>
+    <line x1="570" y1="578.5" x2="870" y2="578.5" stroke="rgba(255,255,255,0.05)"/>
+    <text x="513.29" y="616.32" class="s12" fill="#7C7C87">Extensões oficiais</text>
+    <rect x="630.21" y="600.5" width="69" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+    <use href="#i-note" x="638.71" y="605.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87"/>
+    <text x="656.71" y="616.32" class="s12" fill="#A9A9B2">Notas</text>
+    <rect x="706.21" y="600.5" width="78" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+    <use href="#i-check-circle" x="714.71" y="605.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87"/>
+    <text x="732.71" y="616.32" class="s12" fill="#A9A9B2">Tarefas</text>
+    <rect x="791.21" y="600.5" width="56" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+    <use href="#i-kanban" x="799.71" y="605.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87"/>
+    <text x="817.71" y="616.32" class="s12" fill="#A9A9B2">Jira</text>
+    <rect x="854.21" y="600.5" width="72" height="23" rx="7" fill="none" stroke="rgba(255,255,255,0.08)"/>
+    <use href="#i-merge" x="862.71" y="605.5" width="13" height="13" class="ic" fill="none" stroke="#7C7C87"/>
+    <text x="880.71" y="616.32" class="s12" fill="#A9A9B2">GitLab</text>
+  </g>
+</svg>
