@@ -5,7 +5,9 @@ mod common;
 
 mod render {
     use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
-    use postil_host::{Button, ColorStyle, Component, DropPosition, Event, ItemsSpec};
+    use postil_app::render::row_look;
+    use postil_app::theme;
+    use postil_host::{Button, Checkbox, ColorStyle, Component, DropPosition, Event, ItemsSpec};
 
     use crate::common::*;
 
@@ -132,5 +134,138 @@ mod render {
         let onto = onto.expect("the chip received the drop");
         assert_eq!((onto.item.as_str(), onto.target.as_str()), ("a", "inbox"));
         assert_eq!(onto.position, DropPosition::Onto);
+    }
+
+    fn list(items: Vec<postil_host::Item>) -> postil_host::Card {
+        card(vec![Component::Items(ItemsSpec {
+            items,
+            reorderable: true,
+            color_style: ColorStyle::Bar,
+        })])
+    }
+
+    /// Row height in pixels, measured by clicking down from the row's first clickable point.
+    fn row_height(
+        h: &Harness,
+        cx: &mut VisualTestContext,
+        row: gpui::Point<gpui::Pixels>,
+        id: &'static str,
+    ) -> f32 {
+        let mut last = 0.0;
+        for dy in (0..120).step_by(2) {
+            cx.simulate_click(point(row.x, row.y + px(dy as f32)), Modifiers::none());
+            if !clicked(id)(&h.recorder.take()) {
+                break;
+            }
+            last = dy as f32;
+        }
+        last
+    }
+
+    #[gpui::test]
+    fn checkbox_click_sends_item_toggled_not_clicked(cx: &mut TestAppContext) {
+        let mut task = item("a");
+        task.checkbox = Some(Checkbox {
+            checked: false,
+            color: Some("vermelho".to_string()),
+        });
+        let (h, cx) = open(cx, list(vec![task, item("b")]));
+        let row_a = find_by_click(&h, cx, clicked("a"));
+        let row_b = find_by_click(&h, cx, clicked("b"));
+
+        let mut found = None;
+        'scan: for dy in (0..40).step_by(3) {
+            for x in (20..200).step_by(3) {
+                let at = point(px(x as f32), row_a.y + px(dy as f32));
+                cx.simulate_click(at, Modifiers::none());
+                let events = h.recorder.take();
+                if events.iter().any(|e| matches!(e, Event::ItemToggled(_))) {
+                    found = Some((at, events));
+                    break 'scan;
+                }
+            }
+        }
+        let (at, events) = found.expect("a click on the box toggled the item");
+        assert_eq!(events, [Event::ItemToggled("a".to_string())]);
+
+        drag(cx, at, row_b);
+        assert!(
+            h.recorder.take().is_empty(),
+            "the box neither drags the row nor clicks it"
+        );
+    }
+
+    #[gpui::test]
+    fn checkbox_click_keeps_card_shortcuts_working(cx: &mut TestAppContext) {
+        let mut task = item("a");
+        task.checkbox = Some(Checkbox {
+            checked: false,
+            color: None,
+        });
+        let mut shortcuts = list(vec![task]);
+        shortcuts.shortcuts = vec![postil_host::Shortcut {
+            keys: "ctrl+n".into(),
+            action: "new".into(),
+        }];
+        let (h, cx) = open(cx, shortcuts);
+        let row = find_by_click(&h, cx, clicked("a"));
+        cx.simulate_click(point(px(300.0), px(3000.0)), Modifiers::none());
+        cx.update(|window, _| window.blur());
+        h.recorder.take();
+
+        'scan: for dy in (0..40).step_by(3) {
+            for x in (20..200).step_by(3) {
+                cx.simulate_click(
+                    point(px(x as f32), row.y + px(dy as f32)),
+                    Modifiers::none(),
+                );
+                if h.recorder
+                    .take()
+                    .iter()
+                    .any(|e| matches!(e, Event::ItemToggled(_)))
+                {
+                    break 'scan;
+                }
+            }
+        }
+        cx.simulate_keystrokes("ctrl-n");
+        assert_eq!(h.recorder.actions(), ["new"]);
+    }
+
+    #[gpui::test]
+    fn color_style_changes_row_tint(_: &mut TestAppContext) {
+        let blue = theme::palette_color("azul");
+        let look = |style| row_look(style, blue);
+        assert_eq!(
+            (look(ColorStyle::Bar).stripe, look(ColorStyle::Bar).tint),
+            (blue, None)
+        );
+        assert_eq!(
+            (look(ColorStyle::Both).stripe, look(ColorStyle::Both).tint),
+            (blue, blue)
+        );
+        assert_eq!(
+            (look(ColorStyle::Fill).stripe, look(ColorStyle::Fill).tint),
+            (None, blue)
+        );
+        let plain = row_look(ColorStyle::Both, None);
+        assert_eq!((plain.stripe, plain.tint), (None, None));
+    }
+
+    #[gpui::test]
+    fn drop_in_row_middle_sends_onto_with_row_id(cx: &mut TestAppContext) {
+        let (h, cx) = open(cx, list(vec![item("a"), item("b"), item("c")]));
+        let row_a = find_by_click(&h, cx, clicked("a"));
+        let row_c = find_by_click(&h, cx, clicked("c"));
+        let height = row_height(&h, cx, row_c, "c");
+
+        drag(cx, row_a, point(row_c.x, row_c.y + px(height / 2.0)));
+        let dropped = h.recorder.take().into_iter().find_map(|e| match e {
+            Event::Dropped(d) => Some(d),
+            _ => None,
+        });
+        let dropped = dropped.expect("the drop was reported");
+        assert_eq!((dropped.item.as_str(), dropped.target.as_str()), ("a", "c"));
+        assert_eq!(dropped.position, DropPosition::Onto);
     }
 }

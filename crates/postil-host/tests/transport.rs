@@ -71,9 +71,41 @@ fn rejects_oversized_body() {
     assert!(error.contains("5 MiB"), "{error}");
 }
 
+/// Like `serve_once`, but keeps reading until the whole request body arrived.
+fn serve_post_once(response: Vec<u8>) -> (Url, mpsc::Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = Url::parse(&format!("http://{}/x", listener.local_addr().unwrap())).unwrap();
+    let (seen, request) = mpsc::channel();
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut raw = Vec::new();
+        let mut buffer = [0u8; 1024];
+        loop {
+            let read = stream.read(&mut buffer).unwrap();
+            raw.extend_from_slice(&buffer[..read]);
+            let text = String::from_utf8_lossy(&raw).into_owned();
+            let complete = text.split_once("\r\n\r\n").is_some_and(|(head, body)| {
+                let length = head
+                    .to_ascii_lowercase()
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length: ").map(str::to_owned))
+                    .and_then(|value| value.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                body.len() >= length
+            });
+            if read == 0 || complete {
+                break;
+            }
+        }
+        let _ = seen.send(String::from_utf8_lossy(&raw).into_owned());
+        let _ = stream.write_all(&response);
+    });
+    (url, request)
+}
+
 #[test]
 fn posts_the_body_and_does_not_follow_redirects() {
-    let (url, request) = serve_once(
+    let (url, request) = serve_post_once(
         b"HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:9/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             .to_vec(),
     );

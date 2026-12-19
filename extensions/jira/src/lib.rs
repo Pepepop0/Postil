@@ -1,5 +1,6 @@
-//! Jira Cloud extension: filtered issue lists, issue detail and a weekly timesheet.
-//! Strictly read-only: the only network primitive is `Http::get`.
+//! Jira Cloud extension: filtered issue lists, issue detail, a weekly timesheet, worklog
+//! writing and a timer. The only write is `POST .../issue/{key}/worklog`, sent from an
+//! explicit click on a form button or a quick-log menu entry.
 //!
 //! The logic lives in `App` over the `Http` port, so it runs natively in tests; the wasm glue
 //! below binds it to the host.
@@ -11,12 +12,18 @@ use postil_sdk::{Card, Event, Guest, export};
 
 pub mod adf;
 mod app;
+mod app_connection;
 mod app_detail;
+mod app_form;
 mod app_hours;
 mod app_ids;
+mod app_timer;
 pub mod client;
 mod detail_view;
+pub mod duration;
 pub mod endpoints;
+mod form;
+mod form_view;
 mod hours;
 mod hours_view;
 mod http;
@@ -27,11 +34,15 @@ mod list_view;
 mod model;
 pub mod settings;
 mod state;
+mod storage;
 pub mod time;
+pub mod timer;
 mod view_common;
+mod worklog;
 
 pub use app::App;
 pub use http::{HostHttp, Http, Response};
+pub use storage::{HostStorage, Storage};
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
@@ -49,7 +60,13 @@ impl Guest for Jira {
     fn update(event: Event) -> Result<Card, String> {
         APP.with(|slot| {
             let mut slot = slot.borrow_mut();
-            let app = slot.get_or_insert_with(|| App::new(Box::new(HostHttp), Box::new(unix_now)));
+            let app = slot.get_or_insert_with(|| {
+                App::new(
+                    Box::new(HostHttp),
+                    Box::new(HostStorage),
+                    Box::new(unix_now),
+                )
+            });
             app.update(event)
         })
     }

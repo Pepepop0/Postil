@@ -1,6 +1,6 @@
 //! The list card: search, folder chips, toolbar and the rows.
 
-use postil_sdk::{Button, Card, ColorStyle, Component, InputSpec, InputStyle, ItemsSpec};
+use postil_sdk::{Button, Card, Component, InputSpec, InputStyle, ItemsSpec};
 
 use crate::app::{App, Form};
 use crate::ids;
@@ -11,7 +11,9 @@ use crate::view_common::{TITLE, button, messages, shortcut};
 use crate::view_item::item;
 
 pub fn card(app: &App) -> Card {
-    let visible = app.store.visible(&app.ui.filter, &app.ui.query);
+    let visible = app
+        .store
+        .visible(&app.ui.filter, app.ui.color.as_deref(), &app.ui.query);
     let mut body = vec![search(app)];
     body.push(Component::Buttons(chips(app)));
     body.extend(folder_tools(app));
@@ -24,6 +26,8 @@ pub fn card(app: &App) -> Card {
         buttons: toolbar(app),
         shortcuts: vec![
             shortcut("ctrl+n", ids::NEW),
+            shortcut("ctrl+f", ids::FOCUS_SEARCH),
+            shortcut("ctrl+r", ids::REFRESH),
             shortcut("up", ids::SELECT_UP),
             shortcut("down", ids::SELECT_DOWN),
             shortcut("enter", ids::OPEN_SELECTED),
@@ -52,7 +56,8 @@ fn input(id: &str, value: &str, placeholder: &str, autofocus: bool) -> Component
 
 fn search(app: &App) -> Component {
     let free = matches!(app.ui.form, Form::Closed);
-    input(ids::INPUT_SEARCH, &app.ui.query, "Buscar notas", free)
+    let focus = free && app.ui.focus_search;
+    input(ids::INPUT_SEARCH, &app.ui.query, "Buscar notas", focus)
 }
 
 fn chip(id: &str, label: &str, count: usize, active: bool) -> Button {
@@ -85,7 +90,21 @@ fn chips(app: &App) -> Vec<Button> {
         drop_target: false,
         ..button(ids::FOLDER_NEW, "+ Pasta")
     });
+    chips.extend(color_chips(app, &counts.colors));
     chips
+}
+
+/// One chip per color in use; picking it filters the list, picking it again clears it.
+fn color_chips(app: &App, colors: &[(&'static str, usize)]) -> Vec<Button> {
+    let chips = colors.iter().map(|&(color, count)| Button {
+        active: app.ui.color.as_deref() == Some(color),
+        color: Some(color.to_owned()),
+        ..button(
+            &format!("{}{color}", ids::CHIP_COLOR_PREFIX),
+            &format!("{} ({count})", app.settings.color_label(color)),
+        )
+    });
+    chips.collect()
 }
 
 /// Rename and delete for the selected real folder.
@@ -151,7 +170,7 @@ fn rows(app: &App, visible: &[&Rec]) -> Vec<Component> {
         body.push(Component::Items(ItemsSpec {
             items,
             reorderable,
-            color_style: ColorStyle::Bar,
+            color_style: app.settings.color_style,
         }));
     }
     body

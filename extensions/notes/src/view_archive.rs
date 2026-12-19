@@ -1,6 +1,6 @@
 //! The archive card: archived notes with a read-only preview.
 
-use postil_sdk::{Card, ColorStyle, Component, ItemsSpec, MarkdownDoc};
+use postil_sdk::{Card, Component, ItemsSpec, MarkdownDoc};
 
 use crate::app::App;
 use crate::ids;
@@ -20,7 +20,7 @@ pub fn card(app: &App, selected: Option<&str>) -> Card {
         body.push(Component::Items(ItemsSpec {
             items,
             reorderable: false,
-            color_style: ColorStyle::Bar,
+            color_style: app.settings.color_style,
         }));
     }
     body.extend(preview(app, selected));
@@ -32,7 +32,10 @@ pub fn card(app: &App, selected: Option<&str>) -> Card {
             button(ids::BACK, "Voltar"),
             button(ids::EMPTY_ARCHIVE, "Esvaziar arquivo"),
         ],
-        shortcuts: vec![shortcut("escape", ids::BACK)],
+        shortcuts: vec![
+            shortcut("escape", ids::BACK),
+            shortcut("ctrl+r", ids::REFRESH),
+        ],
         refresh_secs: None,
         notice: None,
     }

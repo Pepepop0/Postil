@@ -105,10 +105,14 @@ impl Hub {
             return;
         };
         let had_focus = focus::holds_focus(card, window, cx);
-        card.record(update);
+        let id = card.id.clone();
+        let fresh_notice = card.record(update);
         widgets::sync(card, window, cx);
         inputs::sync(card, window, cx);
         focus::restore_after_update(card, had_focus, window, cx);
+        if let Some(serial) = fresh_notice {
+            self.expire_notice_later(id, serial, cx);
+        }
         cx.notify();
     }
 

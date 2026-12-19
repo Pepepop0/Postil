@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use postil_sdk::{Card, Event, Guest, export};
 
 mod app;
+mod cleanup;
 mod clock;
 mod detail_events;
 mod files;
@@ -20,8 +21,10 @@ mod listing;
 mod meta;
 mod names;
 mod ops;
+mod organize;
 mod record;
 mod scan;
+mod settings;
 mod store;
 mod text;
 mod view_archive;

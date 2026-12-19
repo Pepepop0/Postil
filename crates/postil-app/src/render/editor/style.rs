@@ -5,8 +5,8 @@ use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
 
-use super::format::heading_level;
 use super::inline::{scan, whole_image};
+use super::lines::heading_level;
 use super::prefix::{self, Marker};
 use super::table;
 

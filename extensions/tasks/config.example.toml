@@ -1,0 +1,8 @@
+# Minutes before a task's time to fire its reminder (0 to 240).
+# reminder_lead_minutes = 0
+
+# Notify once a day, from 08:00, how many tasks are due today.
+# morning_summary = true
+
+# Show the tasks finished today at the bottom of the Hoje view.
+# completed_in_today = true

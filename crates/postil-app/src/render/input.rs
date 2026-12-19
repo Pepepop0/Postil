@@ -48,6 +48,8 @@ pub struct InputState {
     pub id: String,
     pub editor: Entity<TextEditor>,
     pub history: Rc<RefCell<InputHistory>>,
+    /// The `autofocus` of the last card, to tell a flip to true from a card that keeps it.
+    pub autofocus: bool,
 }
 
 pub fn look_for(style: InputStyle) -> EditorLook {

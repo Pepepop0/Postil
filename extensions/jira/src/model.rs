@@ -7,6 +7,8 @@ use serde_json::Value;
 pub struct Myself {
     #[serde(rename = "accountId")]
     pub account_id: String,
+    #[serde(rename = "displayName")]
+    pub display_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

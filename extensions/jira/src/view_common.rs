@@ -2,6 +2,7 @@
 
 use postil_sdk::{Button, Component, Item};
 
+use crate::app_ids::{QUICK_LOGS, TIMER_START};
 use crate::jql::Filter;
 use crate::model::Issue;
 use crate::state::Ctx;
@@ -54,6 +55,17 @@ fn category_color(key: &str) -> Option<&'static str> {
     }
 }
 
+fn issue_menu(ctx: &Ctx) -> Vec<Button> {
+    let quick = QUICK_LOGS
+        .iter()
+        .map(|(id, label, _)| button(id, label, false));
+    let timer = ctx
+        .timer
+        .enabled
+        .then(|| button(TIMER_START, "Iniciar cronômetro", false));
+    quick.chain(timer).collect()
+}
+
 /// A list row. It has no url, so a click reaches the extension as `item-clicked`.
 pub fn issue_item(issue: &Issue, ctx: &Ctx) -> Item {
     let fields = &issue.fields;
@@ -83,7 +95,7 @@ pub fn issue_item(issue: &Issue, ctx: &Ctx) -> Item {
         color: color.map(str::to_owned),
         pinned: false,
         selected: false,
-        menu: Vec::new(),
+        menu: issue_menu(ctx),
         checkbox: None,
     }
 }

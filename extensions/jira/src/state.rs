@@ -1,10 +1,12 @@
 //! What the extension remembers between events.
 
+use crate::form::WorklogForm;
 use crate::jql::Filter;
 use crate::key::IssueKey;
 use crate::model::{Comment, Issue, Worklog};
 use crate::settings::UserFilter;
 use crate::time::Local;
+use crate::timer::Timer;
 
 pub const MAX_ITEMS: usize = 100;
 
@@ -91,6 +93,7 @@ pub struct DetailState {
     pub key: IssueKey,
     pub origin: Tab,
     pub data: DetailData,
+    pub form: WorklogForm,
     pub error: Option<String>,
 }
 
@@ -110,6 +113,8 @@ pub struct HoursState {
     /// Why the week may be incomplete (failed or truncated requests).
     pub notes: Vec<String>,
     pub loaded: bool,
+    /// A worklog was written since the week was loaded; it reloads when shown again.
+    pub stale: bool,
     pub error: Option<String>,
 }
 
@@ -119,7 +124,14 @@ pub enum View {
     Hours,
 }
 
+/// The timer as the cards see it.
+pub struct TimerView<'a> {
+    pub enabled: bool,
+    pub running: Option<&'a Timer>,
+}
+
 pub struct Ctx<'a> {
+    pub timer: TimerView<'a>,
     pub local: Local,
     pub base: &'a str,
     pub goal_secs: u64,

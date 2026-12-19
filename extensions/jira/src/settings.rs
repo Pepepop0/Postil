@@ -6,6 +6,8 @@ use crate::jql::Sources;
 
 const DEFAULT_MAX_RESULTS: u32 = 30;
 const DEFAULT_DAILY_HOURS: f64 = 8.0;
+const DEFAULT_ROUND_MINUTES: u64 = 5;
+const ROUND_STEPS: [u64; 4] = [1, 5, 15, 30];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserFilter {
@@ -22,6 +24,9 @@ pub struct Settings {
     pub max_results: u32,
     pub filters: Vec<UserFilter>,
     pub offset: i32,
+    pub timer: bool,
+    /// The timer's rounding step in minutes: one of 1, 5, 15, 30.
+    pub round_minutes: u64,
     /// A config value that could not be understood; shown instead of the card.
     pub problem: Option<String>,
 }
@@ -52,6 +57,8 @@ impl Settings {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0),
             daily_goal_secs: goal_secs(DEFAULT_DAILY_HOURS),
+            timer: text("timer") != Some("false"),
+            round_minutes: round_minutes(text("round_minutes")),
             ..Settings::default()
         };
         settings.problem = settings.read_complex(fields).err();
@@ -78,6 +85,12 @@ fn max_results(raw: Option<&str>) -> u32 {
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_MAX_RESULTS);
     value.clamp(5, 100)
+}
+
+fn round_minutes(raw: Option<&str>) -> u64 {
+    raw.and_then(|v| v.parse().ok())
+        .filter(|minutes| ROUND_STEPS.contains(minutes))
+        .unwrap_or(DEFAULT_ROUND_MINUTES)
 }
 
 fn goal_secs(hours: f64) -> u64 {

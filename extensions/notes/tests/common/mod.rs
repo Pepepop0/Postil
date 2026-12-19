@@ -140,6 +140,13 @@ pub fn texts(card: &Card) -> Vec<String> {
     texts.collect()
 }
 
+/// The error and notice lines (the stats line under the editor is not one).
+pub fn messages(card: &Card) -> Vec<String> {
+    let all = texts(card).into_iter();
+    all.filter(|t| t.starts_with("Erro:") || t.starts_with("Aviso:"))
+        .collect()
+}
+
 /// The buttons of the first `Buttons` component (the folder chips in the list view).
 pub fn chips(card: &Card) -> Vec<Button> {
     card.body

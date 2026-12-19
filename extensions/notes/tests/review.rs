@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Harness, ids, input, item, markdown, texts};
+use common::{Harness, ids, input, item, markdown, messages};
 use postil_sdk::{Card, Component};
 
 fn kinds(card: &Card) -> Vec<&'static str> {
@@ -67,12 +67,12 @@ fn detail_layout_is_stable_with_an_error_notice() {
     assert!(input(&created, "title").unwrap().autofocus);
     let plain = h.edit("texto");
     assert!(!input(&plain, "title").unwrap().autofocus);
-    assert_eq!(kinds(&plain), ["input", "markdown"]);
+    assert_eq!(kinds(&plain), ["input", "markdown", "text"]);
 
     h.files.fail_writes_to(common::META);
     let failing = h.action("pin");
-    assert!(texts(&failing)[0].starts_with("Erro:"));
-    assert_eq!(kinds(&failing), ["input", "markdown", "text"]);
+    assert!(messages(&failing)[0].starts_with("Erro:"));
+    assert_eq!(kinds(&failing), ["input", "markdown", "text", "text"]);
     assert_eq!(markdown(&failing).source, "texto");
 }
 

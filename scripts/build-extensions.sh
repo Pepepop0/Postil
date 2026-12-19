@@ -9,7 +9,7 @@ root="${POSTIL_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/postil}"
 mkdir -p "$root"
 root="$(cd "$root" && pwd)"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ids=(notes jira gitlab)
+ids=(notes jira gitlab tasks)
 
 packages=()
 for id in "${ids[@]}"; do packages+=(-p "$id"); done

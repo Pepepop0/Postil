@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::files::Files;
-use crate::meta::{self, Folder, Meta, Sort};
+use crate::meta::{self, Folder, Meta, Prefs, Sort};
 use crate::record::Rec;
 use crate::scan::{Pending, Scanner};
 
@@ -17,6 +17,7 @@ pub struct Store {
     pub folders: Vec<Folder>,
     pub sort: Sort,
     pub day_grouping: bool,
+    pub prefs: Prefs,
     /// Set when the last metadata write failed; cleared by the next successful one.
     pub meta_error: Option<String>,
 }
@@ -31,6 +32,7 @@ impl Store {
             folders: Vec::new(),
             sort: Sort::default(),
             day_grouping: true,
+            prefs: Prefs::default(),
             meta_error: None,
         }
     }
@@ -45,6 +47,7 @@ impl Store {
         self.folders = meta.folders;
         self.sort = meta.sort;
         self.day_grouping = meta.day_grouping;
+        self.prefs = meta.prefs;
         self.notes.clear();
         self.archive.clear();
         self.meta_error = None;
@@ -112,10 +115,20 @@ impl Store {
             folders: self.folders.clone(),
             sort: self.sort,
             day_grouping: self.day_grouping,
+            prefs: self.prefs.clone(),
         };
         self.meta_error = meta::save(&*self.files, &meta)
             .err()
             .map(|error| format!("Metadados não gravados: {error}"));
+    }
+
+    /// Remembers the note that is open (or none), so the next run can reopen it.
+    pub fn set_last(&mut self, file: Option<&str>) {
+        if self.prefs.last.as_deref() == file {
+            return;
+        }
+        self.prefs.last = file.map(str::to_owned);
+        self.persist();
     }
 
     pub fn cycle_sort(&mut self) {

@@ -95,3 +95,56 @@ fn enter_continues_lists_and_ctrl_enter_toggles_checkbox(cx: &mut TestAppContext
     enter_on_an_empty_quote_leaves_it(&editor, cx);
     ctrl_enter_toggles_checkboxes(&editor, cx);
 }
+
+#[gpui::test]
+fn tab_and_shift_tab_indent_list_items(cx: &mut TestAppContext) {
+    let (editor, cx) = open_doc(cx, "- a\n- b\n1. c\ntexto");
+
+    // The caret line only; the caret keeps its place in the content.
+    select(&editor, cx, 3..3);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(
+        (text(&editor, cx), cursor(&editor, cx)),
+        ("  - a\n- b\n1. c\ntexto".to_string(), 5)
+    );
+    cx.simulate_keystrokes("shift-tab");
+    assert_eq!(text(&editor, cx), "- a\n- b\n1. c\ntexto");
+    cx.simulate_keystrokes("shift-tab");
+    assert_eq!(
+        text(&editor, cx),
+        "- a\n- b\n1. c\ntexto",
+        "nothing to outdent"
+    );
+
+    // Every selected line moves, and the move is one undo step.
+    select(&editor, cx, 2..11);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(text(&editor, cx), "  - a\n  - b\n  1. c\ntexto");
+    assert_eq!(selection(&editor, cx), 4..17);
+    cx.simulate_keystrokes("shift-tab");
+    assert_eq!(text(&editor, cx), "- a\n- b\n1. c\ntexto");
+    cx.simulate_keystrokes("tab ctrl-z");
+    assert_eq!(text(&editor, cx), "- a\n- b\n1. c\ntexto");
+
+    // Quotes indent too; plain text keeps the old Tab (two spaces at the caret).
+    editor.update(cx, |e, cx| e.replace_text("> q\ntexto", cx));
+    select(&editor, cx, 0..0);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(text(&editor, cx), "  > q\ntexto");
+    select(&editor, cx, 11..11);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(text(&editor, cx), "  > q\ntexto  ");
+
+    // In a table Tab still moves between cells and edits nothing.
+    editor.update(cx, |e, cx| {
+        e.replace_text("| a | b |\n| - | - |\n| c | d |", cx)
+    });
+    select(&editor, cx, 2..2);
+    cx.simulate_keystrokes("tab");
+    assert_eq!(
+        text(&editor, cx),
+        "| a   | b   |\n| --- | --- |\n| c   | d   |",
+        "the table is only aligned"
+    );
+    assert_ne!(cursor(&editor, cx), 2);
+}

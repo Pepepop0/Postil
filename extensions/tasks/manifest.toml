@@ -1,0 +1,5 @@
+id = "tasks"
+title = "Tarefas"
+sdk = 3
+refresh_secs = 30
+capabilities = ["storage", "notify"]

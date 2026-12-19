@@ -91,21 +91,29 @@ pub fn link(text: &str, sel: Range<usize>) -> Edit {
     Edit::caret_at(sel, insert, caret)
 }
 
-struct Rewrite {
-    text: String,
-    old_prefix: usize,
-    new_prefix: usize,
+pub(super) struct Rewrite {
+    pub text: String,
+    pub old_prefix: usize,
+    pub new_prefix: usize,
 }
 
-/// Rebuilds every line the selection touches, keeping the selection on the same content.
-fn rewrite_lines(text: &str, sel: Range<usize>, rewrite: impl Fn(&str) -> Rewrite) -> Edit {
-    let start = line_start(text, sel.start);
+/// The lines the selection touches; a selection ending at a line start leaves that line out.
+pub(super) fn touched_lines(text: &str, sel: &Range<usize>) -> Range<usize> {
     let anchor = if sel.end > sel.start && line_start(text, sel.end) == sel.end {
         sel.end - 1
     } else {
         sel.end
     };
-    let end = line_end(text, anchor);
+    line_start(text, sel.start)..line_end(text, anchor)
+}
+
+/// Rebuilds every line the selection touches, keeping the selection on the same content.
+pub(super) fn rewrite_lines(
+    text: &str,
+    sel: Range<usize>,
+    rewrite: impl Fn(&str) -> Rewrite,
+) -> Edit {
+    let Range { start, end } = touched_lines(text, &sel);
     let mut out = String::new();
     let mut shifts = Vec::new();
     for line in text[start..end].split('\n') {
@@ -206,44 +214,6 @@ fn quote_text(existing: &str, format: LineFormat, remove: bool) -> String {
         (LineFormat::Quote, true) => String::new(),
         (LineFormat::Quote, false) if existing.is_empty() => "> ".to_string(),
         _ => existing.to_string(),
-    }
-}
-
-/// Cycles the heading level of the selected lines: none, h1, h2, h3, h4, none.
-pub fn cycle_heading(text: &str, sel: Range<usize>) -> Edit {
-    let first = &text[line_start(text, sel.start)..line_end(text, sel.start)];
-    let next = match heading_level(first) {
-        0..=3 => heading_level(first) + 1,
-        _ => 0,
-    };
-    rewrite_lines(text, sel, |line| {
-        let old_prefix = heading_prefix_len(line);
-        let head = if next == 0 {
-            String::new()
-        } else {
-            format!("{} ", "#".repeat(next))
-        };
-        Rewrite {
-            new_prefix: head.len(),
-            text: format!("{head}{}", &line[old_prefix..]),
-            old_prefix,
-        }
-    })
-}
-
-pub fn heading_level(line: &str) -> usize {
-    let hashes = line.len() - line.trim_start_matches('#').len();
-    if (1..=6).contains(&hashes) && line[hashes..].starts_with(' ') {
-        hashes
-    } else {
-        0
-    }
-}
-
-fn heading_prefix_len(line: &str) -> usize {
-    match heading_level(line) {
-        0 => 0,
-        hashes => hashes + 1,
     }
 }
 

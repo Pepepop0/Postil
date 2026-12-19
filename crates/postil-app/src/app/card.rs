@@ -3,9 +3,17 @@
 use std::rc::Rc;
 
 use gpui::FocusHandle;
-use postil_host::{Card, FileReader, LoadError, Update, Worker};
+use postil_host::{Button, Card, FileReader, LoadError, Notice, Update, Worker};
 
 use crate::render::{CommandSink, Outbox, Widgets};
+
+/// The toast a card shows for a few seconds; `serial` tells a newer notice from an older one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveNotice {
+    pub text: String,
+    pub action: Option<Button>,
+    pub serial: u64,
+}
 
 pub struct CardState {
     pub id: String,
@@ -19,6 +27,8 @@ pub struct CardState {
     pub files: Option<FileReader>,
     /// Created by the hub; the card gets keyboard shortcuts while it holds focus.
     pub focus: Option<FocusHandle>,
+    pub notice: Option<ActiveNotice>,
+    notice_serial: u64,
 }
 
 impl CardState {
@@ -40,6 +50,8 @@ impl CardState {
             widgets: Widgets::default(),
             files: None,
             focus: None,
+            notice: None,
+            notice_serial: 0,
         }
     }
 
@@ -53,18 +65,36 @@ impl CardState {
             widgets: Widgets::default(),
             files: None,
             focus: None,
+            notice: None,
+            notice_serial: 0,
         }
     }
 
-    /// A failed call keeps the last good card and records the error next to it.
-    pub fn record(&mut self, update: Update) {
+    /// A failed call keeps the last good card and records the error next to it. Returns the
+    /// serial of the notice the update brought, if any; it replaces the one on screen.
+    pub fn record(&mut self, update: Update) -> Option<u64> {
         match update.result {
-            Ok(card) => {
-                self.last_good = Some(card);
+            Ok(mut card) => {
                 self.error = None;
+                let notice = card.notice.take();
+                self.last_good = Some(card);
+                notice.map(|notice| self.show_notice(notice))
             }
-            Err(message) => self.error = Some(message),
+            Err(message) => {
+                self.error = Some(message);
+                None
+            }
         }
+    }
+
+    fn show_notice(&mut self, notice: Notice) -> u64 {
+        self.notice_serial += 1;
+        self.notice = Some(ActiveNotice {
+            text: notice.text,
+            action: notice.action,
+            serial: self.notice_serial,
+        });
+        self.notice_serial
     }
 
     /// Sends to the extension, flushing unreported document edits first.

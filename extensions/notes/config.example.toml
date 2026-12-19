@@ -3,3 +3,15 @@ notes_dir = "~/Documentos/PostilNotas"
 
 # Open notes in reading mode instead of editing mode.
 # open_formatted = true
+
+# Deleting an empty note removes it for good (false sends it to the archive).
+# delete_empty = true
+
+# Remove archived notes older than this many days (0 = never, at most 365).
+# archive_cleanup_days = 0
+
+# How a note color is drawn in the list: bar | both | fill.
+# color_style = "bar"
+
+# Names for the palette colors (vermelho, laranja, amarelo, verde, azul, roxo, rosa, cinza).
+# color_name_vermelho = "Trabalho"

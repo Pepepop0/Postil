@@ -34,6 +34,11 @@ impl Sort {
         }
     }
 
+    /// Date-ordered sorts, the only ones the day grouping applies to.
+    pub fn is_chronological(self) -> bool {
+        matches!(self, Self::Recentes | Self::Criacao)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Recentes => "recentes",
@@ -52,6 +57,8 @@ pub struct NoteMeta {
     pub folder: Option<String>,
     pub order: i64,
     pub created: u64,
+    /// When the note went to the archive; `None` for notes archived before this was recorded.
+    pub archived_at: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,6 +69,16 @@ pub struct Folder {
     pub order: i64,
 }
 
+/// Small remembered state of the extension itself.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    /// The note that was open when the extension last ran.
+    pub last: Option<String>,
+    /// The local day number of the last archive cleanup.
+    pub cleanup_day: Option<i64>,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Meta {
@@ -70,6 +87,7 @@ pub struct Meta {
     pub folders: Vec<Folder>,
     pub sort: Sort,
     pub day_grouping: bool,
+    pub prefs: Prefs,
 }
 
 impl Default for Meta {
@@ -80,6 +98,7 @@ impl Default for Meta {
             folders: Vec::new(),
             sort: Sort::default(),
             day_grouping: true,
+            prefs: Prefs::default(),
         }
     }
 }

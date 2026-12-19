@@ -1,6 +1,7 @@
 //! Every request this extension can send. `Request` is the single source of truth: one variant
-//! per endpoint, an exhaustive `url` and an exhaustive `allowed` that is true only for reads.
-//! `Client` refuses anything not allowed, and `tests/safety.rs` pins the set.
+//! per endpoint, an exhaustive `url` and an exhaustive `method`. The only write is
+//! `WorklogPost`; `Client` sends each request with its own method only, and `tests/safety.rs`
+//! pins the set.
 
 use postil_sdk::percent_encode;
 
@@ -28,9 +29,48 @@ pub struct SprintIssues<'a> {
     pub start_at: Option<u32>,
 }
 
-/// Every variant is a GET on a read-only Jira Cloud resource.
+/// The REST API generation: Jira Cloud serves v3 (ADF documents), other installs v2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Api {
+    V2,
+    V3,
+}
+
+impl Api {
+    pub fn for_base(base: &str) -> Self {
+        let host = base.split("://").last().unwrap_or(base);
+        let host = host.split(['/', ':']).next().unwrap_or(host);
+        if host.to_ascii_lowercase().ends_with(".atlassian.net") {
+            Api::V3
+        } else {
+            Api::V2
+        }
+    }
+
+    fn number(self) -> u8 {
+        match self {
+            Api::V2 => 2,
+            Api::V3 => 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Method {
+    Get,
+    Post,
+}
+
+/// Every variant is a GET on a read-only Jira resource, except `WorklogPost`.
 pub enum Request<'a> {
     Myself,
+    /// The connection test: who the credentials belong to, on the install's API version.
+    Whoami(Api),
+    /// The single write: logs work on an issue.
+    WorklogPost {
+        key: &'a IssueKey,
+        api: Api,
+    },
     Search(Search<'a>),
     Issue(&'a IssueKey),
     Comments(&'a IssueKey),
@@ -53,6 +93,10 @@ impl Request<'_> {
     fn path_and_query(&self) -> String {
         match self {
             Request::Myself => "/rest/api/3/myself".to_owned(),
+            Request::Whoami(api) => format!("/rest/api/{}/myself", api.number()),
+            Request::WorklogPost { key, api } => {
+                format!("/rest/api/{}/issue/{key}/worklog", api.number())
+            }
             Request::Search(search) => search_path(search),
             Request::Issue(key) => format!("/rest/api/3/issue/{key}?fields={DETAIL_FIELDS}"),
             Request::Comments(key) => {
@@ -76,16 +120,18 @@ impl Request<'_> {
         format!("{}{}", base.trim_end_matches('/'), self.path_and_query())
     }
 
-    /// True only for variants that read. A future variant that writes must return false here.
-    pub fn allowed(&self) -> bool {
+    /// `Post` only for the worklog write; a future variant that writes must say so here.
+    pub fn method(&self) -> Method {
         match self {
+            Request::WorklogPost { .. } => Method::Post,
             Request::Myself
+            | Request::Whoami(_)
             | Request::Search(_)
             | Request::Issue(_)
             | Request::Comments(_)
             | Request::Worklog { .. }
             | Request::BoardSprints { .. }
-            | Request::SprintIssues { .. } => true,
+            | Request::SprintIssues { .. } => Method::Get,
         }
     }
 }

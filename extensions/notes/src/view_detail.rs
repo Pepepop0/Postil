@@ -21,6 +21,7 @@ pub fn card(app: &App, open: &Open) -> Card {
         toggle_action: Some(ids::TOGGLE_EDIT.to_owned()),
         images: true,
     }));
+    body.push(stats(app, open));
     body.extend(messages(app));
     Card {
         title: TITLE.to_owned(),
@@ -30,10 +31,28 @@ pub fn card(app: &App, open: &Open) -> Card {
             shortcut("escape", ids::BACK),
             shortcut("alt+up", ids::PREVIOUS),
             shortcut("alt+down", ids::NEXT),
+            shortcut("ctrl+r", ids::REFRESH),
         ],
         refresh_secs: None,
         notice: None,
     }
+}
+
+/// `N palavras · editada <relative time>`.
+fn stats(app: &App, open: &Open) -> Component {
+    // Bare markdown markers (`#`, `-`) are not words.
+    let words = (open.text.split_whitespace())
+        .filter(|word| word.chars().any(char::is_alphanumeric))
+        .count();
+    let noun = if words == 1 { "palavra" } else { "palavras" };
+    let edited = app
+        .store
+        .notes
+        .get(&open.file)
+        .map_or_else(String::new, |rec| {
+            format!(" · editada {}", app.local().relative(rec.modified))
+        });
+    Component::Text(format!("{words} {noun}{edited}"))
 }
 
 fn toolbar(app: &App, open: &Open) -> Vec<Button> {
@@ -51,7 +70,10 @@ fn toolbar(app: &App, open: &Open) -> Vec<Button> {
         buttons.push(Button {
             active: current == Some(color),
             color: Some(color.to_owned()),
-            ..button(&format!("{}{color}", ids::COLOR_PREFIX), "")
+            ..button(
+                &format!("{}{color}", ids::COLOR_PREFIX),
+                app.settings.custom_color_name(color).unwrap_or(""),
+            )
         });
     }
     buttons.push(button(

@@ -38,7 +38,9 @@ impl TextEditor {
         let document = self.is_document();
         match key.key.as_str() {
             "a" => self.navigate(cx, TextBuffer::select_all),
+            "c" if shift && document => self.apply_format(Format::Code, cx),
             "c" => self.copy(cx),
+            "x" if shift && document => self.apply_format(Format::Strike, cx),
             "x" => self.cut(cx),
             "v" => self.paste(cx),
             "z" if shift => self.redo(cx),
@@ -47,6 +49,9 @@ impl TextEditor {
             "b" if document => self.apply_format(Format::Bold, cx),
             "i" if document => self.apply_format(Format::Italic, cx),
             "k" if document => self.apply_format(Format::Link, cx),
+            "1" if document => self.apply_format(Format::SetHeading(1), cx),
+            "2" if document => self.apply_format(Format::SetHeading(2), cx),
+            "3" if document => self.apply_format(Format::SetHeading(3), cx),
             "e" if document => return self.toggle(cx),
             "enter" if document => self.toggle_checkbox(cx),
             "left" => self.go(Motion::WordLeft, key, cx),

@@ -1,18 +1,15 @@
 //! The extension state machine: events in, one card out.
 
-use postil_sdk::{Card, Event, Field, config_value};
+use postil_sdk::{Card, Event, Field, Notice};
 
 use crate::clock::Local;
 use crate::files::Files;
+use crate::ids;
 use crate::listing::Filter;
+use crate::organize::Undo;
+use crate::settings::Settings;
 use crate::store::Store;
 use crate::{view_archive, view_detail, view_list};
-
-#[derive(Debug, Default)]
-pub struct Settings {
-    pub offset: i32,
-    pub open_formatted: bool,
-}
 
 /// The inline form shown under the folder chips.
 #[derive(Debug, Default)]
@@ -34,6 +31,10 @@ pub enum Form {
 pub struct Ui {
     pub query: String,
     pub filter: Filter,
+    /// Palette id of the color filter.
+    pub color: Option<String>,
+    /// The search input asks for focus in the next list card only.
+    pub focus_search: bool,
     pub selected: Option<String>,
     pub form: Form,
 }
@@ -64,6 +65,10 @@ pub struct App {
     pub(crate) ui: Ui,
     pub(crate) settings: Settings,
     pub(crate) notices: Vec<String>,
+    /// Toast for the card being built; taken by `update`.
+    pub(crate) notice: Option<Notice>,
+    /// What the toast's undo button reverts. Memory only.
+    pub(crate) undo: Option<Undo>,
     pub(crate) error: Option<String>,
     loaded: bool,
 }
@@ -76,6 +81,8 @@ impl App {
             ui: Ui::default(),
             settings: Settings::default(),
             notices: Vec::new(),
+            notice: None,
+            undo: None,
             error: None,
             loaded: false,
         }
@@ -91,24 +98,43 @@ impl App {
         if !self.loaded {
             self.notices = self.store.load()?;
             self.loaded = true;
+            if let Err(error) = self.reopen_last() {
+                self.error = Some(error);
+            }
         }
         if let Err(error) = self.handle(event) {
             self.error = Some(error);
         }
-        let card = self.card();
+        self.drop_unused_color();
+        let mut card = self.card();
+        card.notice = self.notice.take();
         self.clear_fresh();
+        self.ui.focus_search = !matches!(self.view, View::List);
         Ok(card)
     }
 
-    fn configure(&mut self, fields: &[Field]) {
-        self.settings = Settings {
-            offset: config_value(fields, "host.utc_offset_secs")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(0),
-            open_formatted: config_value(fields, "open_formatted") == Some("true"),
+    /// The color filter goes away with the last note of that color.
+    fn drop_unused_color(&mut self) {
+        let Some(color) = &self.ui.color else {
+            return;
         };
+        let used = self
+            .store
+            .notes
+            .values()
+            .any(|rec| rec.meta.color.as_deref() == Some(color.as_str()));
+        if !used {
+            self.ui.color = None;
+        }
+    }
+
+    fn configure(&mut self, fields: &[Field]) {
+        self.settings = Settings::from_config(fields);
         self.view = View::List;
-        self.ui = Ui::default();
+        self.ui = Ui {
+            focus_search: true,
+            ..Ui::default()
+        };
         self.loaded = false;
     }
 
@@ -151,10 +177,16 @@ impl App {
         if !warnings.is_empty() {
             self.error = Some(warnings.join("; "));
         }
-        Ok(())
+        self.store
+            .clean_archive(self.settings.archive_cleanup_days, self.local())
     }
 
     fn on_action(&mut self, id: &str) -> Result<(), String> {
+        match id {
+            ids::UNDO => return self.undo(),
+            ids::REFRESH => return self.refresh(),
+            _ => {}
+        }
         match self.view {
             View::List => self.list_action(id),
             View::Detail(_) => self.detail_action(id),

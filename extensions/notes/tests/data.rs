@@ -2,7 +2,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{Harness, META, START, ids, markdown, texts};
+use common::{Harness, META, START, ids, markdown, messages, texts};
 use postil_sdk::{Asset, Event};
 
 #[test]
@@ -14,15 +14,15 @@ fn failed_metadata_write_keeps_note() {
     let card = h.action("new");
     assert!(h.files.exists("Sem título.md"));
     let expected = "Erro: Metadados não gravados: cannot write '.postil-notes.json'";
-    assert_eq!(texts(&card), [expected]);
+    assert_eq!(messages(&card), [expected]);
 
     h.edit("salvo");
     assert_eq!(h.files.text("Sem título.md").as_deref(), Some("salvo"));
-    assert_eq!(texts(&h.action("back")), [expected]);
+    assert_eq!(messages(&h.action("back")), [expected]);
 
     h.files.stop_failing();
     let card = h.menu("Sem título.md", "pin");
-    assert!(texts(&card).is_empty());
+    assert!(messages(&card).is_empty());
     assert_eq!(h.files.meta()["notes"]["Sem título.md"]["pinned"], true);
 }
 
@@ -89,10 +89,10 @@ fn asset_pasted_is_stored_under_attachments() {
     assert_eq!(h.files.bytes("anexos/img-1-0.png"), Some(vec![1, 2, 3]));
     assert_eq!(markdown(&after).source, markdown(&before).source);
     assert_eq!(markdown(&after).editable, markdown(&before).editable);
-    assert!(texts(&after).is_empty());
+    assert!(messages(&after).is_empty());
 
     let card = h.send(paste("elsewhere/img.png"));
-    assert!(texts(&card)[0].starts_with("Erro:"));
+    assert!(messages(&card)[0].starts_with("Erro:"));
     assert!(!h.files.exists("elsewhere/img.png"));
 
     let card = h.action("back");

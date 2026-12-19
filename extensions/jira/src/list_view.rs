@@ -2,7 +2,7 @@
 
 use postil_sdk::{Card, ColorStyle, Component, InputSpec, InputStyle, ItemsSpec, Metric};
 
-use crate::app_ids::{LOAD_MORE, SEARCH};
+use crate::app_ids::{LOAD_MORE, SEARCH, TEST_CONNECTION, TIMER_STOP};
 use crate::state::{Ctx, ListState};
 use crate::view_common::{Active, REFRESH, TITLE, button, chips, error_line, issue_item};
 
@@ -19,8 +19,20 @@ fn metric(list: &ListState) -> Component {
     })
 }
 
+/// `KEY h:mm:ss` and the stop button, while a timer runs.
+fn timer_banner(ctx: &Ctx) -> Vec<Component> {
+    let Some(timer) = ctx.timer.running else {
+        return Vec::new();
+    };
+    vec![
+        Component::Text(format!("{} {}", timer.key, timer.clock(ctx.local.now))),
+        Component::Buttons(vec![button(TIMER_STOP, "Parar", true)]),
+    ]
+}
+
 pub fn card(list: &ListState, ctx: &Ctx) -> Card {
-    let mut body = vec![
+    let mut body = timer_banner(ctx);
+    body.extend([
         Component::Input(InputSpec {
             id: SEARCH.to_owned(),
             value: list.draft.clone(),
@@ -29,7 +41,8 @@ pub fn card(list: &ListState, ctx: &Ctx) -> Card {
             autofocus: true,
         }),
         chips(Active::Filter(list.filter), ctx),
-    ];
+        Component::Buttons(vec![button(TEST_CONNECTION, "Testar conexão", false)]),
+    ]);
     if let Some(sprint) = &list.sprint {
         body.push(Component::Heading(sprint.name.clone()));
     }

@@ -22,6 +22,7 @@ pub use editor::{
 };
 pub use images::ImageStore;
 pub use input::{InputHistory, InputState, look_for};
+pub use items::{RowLook, row_look};
 pub use link::{open_link, openable};
 pub use rowdrag::RowDrag;
 pub use shortcuts::matching_action;

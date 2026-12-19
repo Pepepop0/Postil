@@ -53,8 +53,10 @@ impl Render for TextEditor {
                     .overflow_y_scroll()
                     .track_scroll(&self.shared.scroll)
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
+                    .on_mouse_down(MouseButton::Right, cx.listener(Self::on_context_menu))
                     .children(lines),
             )
+            .children(self.render_menu(cx))
     }
 }
 

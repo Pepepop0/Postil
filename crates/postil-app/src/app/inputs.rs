@@ -58,12 +58,17 @@ struct InputSync<'a, 'cx> {
 
 impl InputSync<'_, '_> {
     fn upsert(&mut self, ix: usize, spec: &InputSpec) {
-        match self.inputs.get(&ix) {
-            Some(state) => apply_host_value(state, spec, self.cx),
-            None => {
-                let state = self.create(spec);
-                self.inputs.insert(ix, state);
-            }
+        let Some(state) = self.inputs.get_mut(&ix) else {
+            let state = self.create(spec);
+            self.inputs.insert(ix, state);
+            return;
+        };
+        apply_host_value(state, spec, self.cx);
+        let flipped = spec.autofocus && !state.autofocus;
+        state.autofocus = spec.autofocus;
+        if flipped {
+            let focus = state.editor.focus_handle(self.cx);
+            self.window.focus(&focus);
         }
     }
 
@@ -91,6 +96,7 @@ impl InputSync<'_, '_> {
             id: spec.id.clone(),
             editor,
             history,
+            autofocus: spec.autofocus,
         }
     }
 }

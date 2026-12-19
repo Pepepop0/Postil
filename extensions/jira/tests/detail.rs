@@ -13,7 +13,10 @@ fn clicking_an_issue_opens_the_detail_and_back_returns() {
     assert!(urls[urls.len() - 2].ends_with("/issue/DEMO-1/comment?maxResults=10&orderBy=-created"));
     assert!(urls[urls.len() - 1].ends_with("/issue/DEMO-1/worklog?maxResults=50"));
 
-    assert_eq!(headings(&card), ["DEMO-1 Fix the login page"]);
+    assert_eq!(
+        headings(&card),
+        ["DEMO-1 Fix the login page", "Apontar horas"]
+    );
     let link = &items(&card, 0)[0];
     assert_eq!(link.title, "Abrir DEMO-1 no navegador");
     assert_eq!(

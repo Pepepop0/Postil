@@ -35,6 +35,7 @@ impl App {
         self.hours.entries = week.entries;
         self.hours.notes = week.notes;
         self.hours.loaded = true;
+        self.hours.stale = false;
         self.hours.error = None;
         self.view = View::Hours;
         Ok(())

@@ -56,6 +56,7 @@ impl Hub {
             .child(accent_bar(accent))
             .child(self.title_bar(card, cx))
             .child(self.card_body(card, cx))
+            .children(self.notice_toast(card, cx))
             .child(self.resize_handle(card, cx))
             .into_any_element()
     }

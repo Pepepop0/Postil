@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, div, px};
+use gpui::{
+    AnyElement, App, Entity, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement, SharedString, Styled, div, px,
+};
 use postil_host::{Button, Component, Event, Field, FormSpec, MarkdownDoc, Metric};
 
 use super::button::button;
@@ -41,6 +44,8 @@ pub struct BodyCtx<'a> {
     pub drop_hint: Option<&'a DropHint>,
     /// Rows can be picked up: the list is reorderable or some button accepts drops.
     pub draggable: bool,
+    /// The card's focus handle; presses that stop propagation focus the card themselves.
+    pub focus: Option<gpui::FocusHandle>,
 }
 
 impl BodyCtx<'_> {
@@ -112,7 +117,8 @@ fn metric_view(metric: &Metric) -> AnyElement {
 fn markdown_component(ix: usize, doc: &MarkdownDoc, ctx: &BodyCtx) -> AnyElement {
     if !doc.editable {
         let images = doc.images.then_some(ctx.widgets.images.as_ref()).flatten();
-        return markdown_view(&doc.source, &ctx.scoped(ix), images);
+        let view = markdown_view(&doc.source, &ctx.scoped(ix), images);
+        return with_toggle(view, doc.toggle_action.clone(), ctx);
     }
     let Some(editor) = ctx.widgets.documents.get(&ix) else {
         return text_view(&doc.source);
@@ -121,6 +127,22 @@ fn markdown_component(ix: usize, doc: &MarkdownDoc, ctx: &BodyCtx) -> AnyElement
         .flex_1()
         .min_h(px(120.0))
         .child(editor.clone())
+        .into_any_element()
+}
+
+/// A double click on the rendered document sends the toggle action, to go back to editing.
+fn with_toggle(view: AnyElement, action: Option<String>, ctx: &BodyCtx) -> AnyElement {
+    let Some(action) = action else {
+        return view;
+    };
+    let send = ctx.sender();
+    div()
+        .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
+            if event.click_count == 2 {
+                send(Event::Action(action.clone()), cx);
+            }
+        })
+        .child(view)
         .into_any_element()
 }
 

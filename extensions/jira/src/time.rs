@@ -61,6 +61,32 @@ impl Local {
         self.day(self.now)
     }
 
+    /// Unix seconds of local midnight of `day`.
+    pub fn day_start(&self, day: i64) -> u64 {
+        let secs = day
+            .saturating_mul(86_400)
+            .saturating_sub(i64::from(self.offset));
+        u64::try_from(secs).unwrap_or(0)
+    }
+
+    /// Jira's worklog `started` format in the local offset: `2025-11-03T09:00:00.000-0300`.
+    pub fn started_text(&self, secs: u64) -> String {
+        let local = signed(secs).saturating_add(i64::from(self.offset));
+        let (year, month, day) = civil(local.div_euclid(86_400));
+        let time = local.rem_euclid(86_400);
+        let sign = if self.offset < 0 { '-' } else { '+' };
+        let zone = self.offset.unsigned_abs();
+        format!(
+            "{year:04}-{:02}-{day:02}T{:02}:{:02}:{:02}.000{sign}{:02}{:02}",
+            month + 1,
+            time / 3600,
+            (time % 3600) / 60,
+            time % 60,
+            zone / 3600,
+            (zone % 3600) / 60
+        )
+    }
+
     pub fn date(&self, then: u64) -> String {
         self.day_date(self.day(then))
     }

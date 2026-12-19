@@ -4,7 +4,7 @@ use postil_sdk::{Button, Item};
 
 use crate::app::App;
 use crate::ids;
-use crate::meta::{Folder, PALETTE};
+use crate::meta::PALETTE;
 use crate::record::Rec;
 use crate::view_common::button;
 
@@ -20,7 +20,7 @@ pub fn item(app: &App, rec: &Rec) -> Item {
         color: valid_color(rec),
         pinned: rec.meta.pinned,
         selected: app.ui.selected.as_deref() == Some(rec.file.as_str()),
-        menu: menu(rec, &app.store.folders),
+        menu: menu(app, rec),
         checkbox: None,
     }
 }
@@ -51,7 +51,7 @@ pub fn archived_item(app: &App, rec: &Rec, selected: Option<&str>) -> Item {
     }
 }
 
-fn menu(rec: &Rec, folders: &[Folder]) -> Vec<Button> {
+fn menu(app: &App, rec: &Rec) -> Vec<Button> {
     let pin = if rec.meta.pinned {
         "Desafixar"
     } else {
@@ -64,7 +64,7 @@ fn menu(rec: &Rec, folders: &[Folder]) -> Vec<Button> {
             color: Some(color.to_owned()),
             ..button(
                 &format!("{}{color}", ids::COLOR_PREFIX),
-                &format!("Cor: {color}"),
+                &format!("Cor: {}", app.settings.color_label(color)),
             )
         });
     }
@@ -75,7 +75,7 @@ fn menu(rec: &Rec, folders: &[Folder]) -> Vec<Button> {
             "Cor: Sem cor",
         )
     });
-    for folder in folders {
+    for folder in &app.store.folders {
         menu.push(Button {
             active: rec.meta.folder.as_deref() == Some(folder.id.as_str()),
             ..button(

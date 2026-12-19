@@ -9,6 +9,7 @@ use postil_host::Asset;
 use super::buffer::TextBuffer;
 use super::edit::Edit;
 use super::format::{self, LineFormat};
+use super::lines;
 use super::table_nav::{self, Step};
 use super::view::{EditorEvent, EditorMode, TextEditor};
 use crate::render::images::extension;
@@ -24,6 +25,8 @@ pub enum Format {
     Checkbox,
     Quote,
     Heading,
+    /// Sets the heading level of the lines (1 to 3), or removes it when already that level.
+    SetHeading(usize),
     Table,
 }
 
@@ -43,7 +46,8 @@ impl TextEditor {
             Format::Bullet => format::toggle_lines(text, sel, LineFormat::Bullet),
             Format::Checkbox => format::toggle_lines(text, sel, LineFormat::Checkbox),
             Format::Quote => format::toggle_lines(text, sel, LineFormat::Quote),
-            Format::Heading => format::cycle_heading(text, sel),
+            Format::Heading => lines::cycle_heading(text, sel),
+            Format::SetHeading(level) => lines::set_heading(text, sel, level),
             Format::Table => table_nav::insert_template(text, self.buffer.cursor()),
         };
         self.apply(edit, cx);
@@ -84,6 +88,14 @@ impl TextEditor {
             self.edit(cx, |buffer| buffer.replace_selection(&text));
             return;
         }
+        self.paste_clipboard_image(cx);
+    }
+
+    /// Pastes the image on the clipboard, if there is one and this is a document.
+    pub(super) fn paste_clipboard_image(&mut self, cx: &mut Context<Self>) {
+        let Some(item) = cx.read_from_clipboard() else {
+            return;
+        };
         let image = item.entries().iter().find_map(|entry| match entry {
             ClipboardEntry::Image(image) => Some(image),
             _ => None,
@@ -144,10 +156,13 @@ impl TextEditor {
         }
     }
 
-    /// Tab: next table cell, Shift+Tab previous; elsewhere Tab indents with two spaces.
+    /// Tab: next table cell, Shift+Tab previous; in lists and quotes it indents or outdents the
+    /// lines touched; elsewhere Tab inserts two spaces.
     pub(super) fn tab(&mut self, step: Step, cx: &mut Context<Self>) {
         let (text, caret) = (self.buffer.text(), self.buffer.cursor());
-        match table_nav::tab(text, caret, step) {
+        let structural = table_nav::tab(text, caret, step)
+            .or_else(|| lines::shift_indent(text, self.buffer.selection(), step));
+        match structural {
             Some(edit) => self.apply(edit, cx),
             None if step == Step::Next => self.edit(cx, |buffer| buffer.insert("  ")),
             None => {}

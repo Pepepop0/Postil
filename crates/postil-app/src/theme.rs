@@ -208,6 +208,8 @@ pub const MENU_WIDTH: f32 = 200.0;
 pub const SEARCH_PREFIX: &str = "\u{2315}";
 pub const CLEAR_GLYPH: &str = "\u{2715}";
 pub const PIN_GLYPH: &str = "\u{2605}";
+pub const CHECK_GLYPH: &str = "\u{2713}";
+pub const CHECKBOX_SIZE: f32 = 16.0;
 
 pub fn menu_background() -> Rgba {
     hex(0x2e2e33)

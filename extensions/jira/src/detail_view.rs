@@ -5,6 +5,7 @@ use postil_sdk::{Card, ColorStyle, Component, Item, ItemsSpec, MarkdownDoc, Shor
 use crate::adf;
 use crate::app_ids::BACK;
 use crate::endpoints::browse;
+use crate::form_view;
 use crate::model::{Comment, Fields, Named, Person, Worklog};
 use crate::state::{Ctx, DetailData, DetailState};
 use crate::time::{format_duration, parse_timestamp, sum_seconds};
@@ -179,6 +180,7 @@ pub fn card(detail: &DetailState, ctx: &Ctx) -> Card {
             images: false,
         }),
     ];
+    body.extend(form_view::components(detail, ctx));
     body.extend(error_line(detail.error.as_deref()));
     Card {
         title: TITLE.to_owned(),

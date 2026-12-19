@@ -41,6 +41,13 @@ impl Shared {
         Some(hit.start + hit.projection.to_source(display).min(hit.len))
     }
 
+    /// The source range of the line painted at a window position, without its line break.
+    pub fn line_under(&self, position: Point<Pixels>) -> Option<std::ops::Range<usize>> {
+        let hits = self.hits.borrow();
+        let hit = hits.iter().find(|hit| hit.bounds.contains(&position))?;
+        Some(hit.start..hit.start + hit.len)
+    }
+
     /// The caret rectangle of a source offset, in window coordinates.
     pub fn caret_bounds(&self, offset: usize) -> Option<Bounds<Pixels>> {
         let hits = self.hits.borrow();

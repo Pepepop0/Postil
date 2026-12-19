@@ -1,16 +1,25 @@
 //! The extension state machine: events in, one card out.
 
-use postil_sdk::{Card, Event, Field};
+use postil_sdk::{Card, Event, Field, Notice};
 
-use crate::app_ids::{BACK, LOAD_MORE, SEARCH, WEEK_NEXT, WEEK_PREVIOUS, WEEK_THIS};
+use crate::app_ids::{
+    BACK, LOAD_MORE, SEARCH, TEST_CONNECTION, TIMER_START, TIMER_STOP, WEEK_NEXT, WEEK_PREVIOUS,
+    WEEK_THIS,
+};
 use crate::client::Client;
 use crate::http::Http;
 use crate::jql::Filter;
 use crate::settings::Settings;
-use crate::state::{Ctx, HoursState, ListState, View};
+use crate::state::{Ctx, HoursState, ListState, TimerView, View};
+use crate::storage::Storage;
 use crate::time::Local;
+use crate::timer::{self, Timer};
 use crate::view_common::{HOURS, REFRESH};
 use crate::{detail_view, hours_view, list_view};
+
+/// The manifest's `refresh_secs`: while the timer makes the host refresh every second, the
+/// issues are only reloaded this often.
+const RELOAD_SECS: u64 = 300;
 
 pub struct App {
     pub(crate) client: Client,
@@ -20,10 +29,19 @@ pub struct App {
     pub(crate) list: ListState,
     pub(crate) hours: HoursState,
     pub(crate) me: Option<String>,
+    pub(crate) storage: Box<dyn Storage>,
+    pub(crate) timer: Option<Timer>,
+    /// Shown by the next card only.
+    pub(crate) notice: Option<String>,
+    reloaded_at: u64,
 }
 
 impl App {
-    pub fn new(http: Box<dyn Http>, clock: Box<dyn Fn() -> u64>) -> Self {
+    pub fn new(
+        http: Box<dyn Http>,
+        storage: Box<dyn Storage>,
+        clock: Box<dyn Fn() -> u64>,
+    ) -> Self {
         Self {
             client: Client::new(http),
             clock,
@@ -32,6 +50,10 @@ impl App {
             list: ListState::default(),
             hours: HoursState::default(),
             me: None,
+            storage,
+            timer: None,
+            notice: None,
+            reloaded_at: 0,
         }
     }
 
@@ -51,6 +73,12 @@ impl App {
         self.list = ListState::default();
         self.hours = HoursState::default();
         self.me = None;
+        self.notice = None;
+        self.timer = self
+            .settings
+            .timer
+            .then(|| timer::load(&*self.storage))
+            .flatten();
     }
 
     pub(crate) fn local(&self) -> Local {
@@ -73,12 +101,18 @@ impl App {
                 Ok(())
             }
             Event::InputSubmitted(field) if field.name == SEARCH => self.search(field.value),
+            Event::InputChanged(field) => {
+                self.on_form_input(field);
+                Ok(())
+            }
             Event::ItemClicked(id) => self.open_detail(&id),
+            Event::ItemMenu(field) => self.on_item_menu(&field),
             _ => Ok(()),
         }
     }
 
     fn start(&mut self) -> Result<(), String> {
+        self.reloaded_at = (self.clock)();
         self.reload_list(Filter::default(), String::new())
     }
 
@@ -93,10 +127,13 @@ impl App {
     /// The periodic refresh. The timesheet costs dozens of requests, so it only reloads on
     /// an explicit user action.
     fn auto_refresh(&mut self) -> Result<(), String> {
-        match self.view {
-            View::Hours => Ok(()),
-            _ => self.refresh(),
+        let now = (self.clock)();
+        let timer_tick = self.timer.is_some() && now.saturating_sub(self.reloaded_at) < RELOAD_SECS;
+        if matches!(self.view, View::Hours) || timer_tick {
+            return Ok(());
         }
+        self.reloaded_at = now;
+        self.refresh()
     }
 
     fn refresh(&mut self) -> Result<(), String> {
@@ -110,15 +147,16 @@ impl App {
     fn on_action(&mut self, id: &str) -> Result<(), String> {
         match id {
             REFRESH => self.refresh(),
-            BACK => {
-                self.go_back();
-                Ok(())
-            }
+            BACK => self.go_back(),
+            TEST_CONNECTION => self.test_connection(),
+            TIMER_START => self.start_timer_from_detail(),
+            TIMER_STOP => self.stop_timer(),
             LOAD_MORE => self.load_more(),
             HOURS => self.open_week(self.this_monday()),
             WEEK_PREVIOUS => self.shift_week(-1),
             WEEK_NEXT => self.shift_week(1),
             WEEK_THIS => self.open_week(self.this_monday()),
+            _ if self.on_form_action(id)? => Ok(()),
             _ => match Filter::from_id(id, &self.settings.filters) {
                 Some(filter) => self.reload_list(filter, self.list.query.clone()),
                 None => Ok(()),
@@ -135,8 +173,20 @@ impl App {
         }
     }
 
-    fn render(&self) -> Result<Card, String> {
+    fn render(&mut self) -> Result<Card, String> {
+        let notice = self.notice.take();
+        let mut card = self.build_card()?;
+        card.notice = notice.map(|text| Notice { text, action: None });
+        card.refresh_secs = self.timer.is_some().then_some(1);
+        Ok(card)
+    }
+
+    fn build_card(&self) -> Result<Card, String> {
         let ctx = Ctx {
+            timer: TimerView {
+                enabled: self.settings.timer,
+                running: self.timer.as_ref(),
+            },
             local: self.local(),
             base: self.settings.base_url.as_deref().unwrap_or(""),
             goal_secs: self.settings.daily_goal_secs,

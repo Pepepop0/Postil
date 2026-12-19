@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 
 use crate::clock::Local;
-use crate::meta::Sort;
+use crate::meta::{PALETTE, Sort};
 use crate::record::Rec;
 use crate::store::Store;
 use crate::text::fold;
@@ -21,6 +21,8 @@ pub struct Counts {
     pub no_folder: usize,
     pub archived: usize,
     pub folders: Vec<usize>,
+    /// Palette colors in use by at least one note, with their note counts.
+    pub colors: Vec<(&'static str, usize)>,
 }
 
 pub struct Group<'a> {
@@ -66,6 +68,10 @@ impl Rec {
         }
     }
 
+    fn has_color(&self, color: Option<&str>) -> bool {
+        color.is_none_or(|color| self.meta.color.as_deref() == Some(color))
+    }
+
     /// Every term must appear in the title or the text.
     fn matches(&self, terms: &[String]) -> bool {
         let missing: Vec<&String> = terms
@@ -88,12 +94,12 @@ impl Store {
         recs
     }
 
-    /// The notes of one scope that match `query`, in display order.
-    pub fn visible(&self, filter: &Filter, query: &str) -> Vec<&Rec> {
+    /// The notes of one scope and color that match `query`, in display order.
+    pub fn visible(&self, filter: &Filter, color: Option<&str>, query: &str) -> Vec<&Rec> {
         let folded = fold(query);
         let terms: Vec<String> = folded.split_whitespace().map(str::to_owned).collect();
         let mut recs = self.sorted(self.sort);
-        recs.retain(|rec| rec.in_scope(filter) && rec.matches(&terms));
+        recs.retain(|rec| rec.in_scope(filter) && rec.has_color(color) && rec.matches(&terms));
         recs
     }
 
@@ -113,7 +119,25 @@ impl Store {
                 .count(),
             archived: self.archive.len(),
             folders: self.folders.iter().map(|f| in_folder(&f.id)).collect(),
+            colors: self.colors_in_use(),
         }
+    }
+
+    fn colors_in_use(&self) -> Vec<(&'static str, usize)> {
+        let counted = PALETTE.iter().map(|&color| {
+            let count = self
+                .notes
+                .values()
+                .filter(|rec| rec.meta.color.as_deref() == Some(color))
+                .count();
+            (color, count)
+        });
+        counted.filter(|&(_, count)| count > 0).collect()
+    }
+
+    /// Whether the list shows day groups (so its order is the date, not the user's).
+    pub fn grouped_by_day(&self) -> bool {
+        self.day_grouping && self.sort.is_chronological()
     }
 
     /// Archived notes, most recently modified first.
@@ -131,7 +155,7 @@ impl Store {
 /// Splits sorted notes into `Fixadas` and one group per local day. Name and manual sorting
 /// are not chronological, so they stay in a single unlabeled group.
 pub fn by_day<'a>(recs: &[&'a Rec], sort: Sort, local: Local) -> Vec<Group<'a>> {
-    if !matches!(sort, Sort::Recentes | Sort::Criacao) {
+    if !sort.is_chronological() {
         return vec![Group {
             label: None,
             recs: recs.to_vec(),

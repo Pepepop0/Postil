@@ -8,13 +8,14 @@ mod frame;
 mod hub;
 mod inputs;
 mod menu;
+mod notice;
 mod startup;
 mod view;
 mod widgets;
 
 use gpui::{App, AppContext, Application, TitlebarOptions, WindowOptions};
 
-pub use card::CardState;
+pub use card::{ActiveNotice, CardState};
 pub use hub::{DragStart, Hub};
 
 const WINDOW_TITLE: &str = "postil";

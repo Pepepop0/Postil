@@ -3,6 +3,8 @@ base_url = "https://yourorg.atlassian.net"
 # max_results = 30            # list page size, clamped to 5..100
 # board = 123                 # board id or a URL with boards/<id> or rapidView=<id>; "Minha sprint" then uses the board's active sprint
 # daily_hours = 8             # daily goal of the weekly timesheet (weekdays)
+# timer = "true"              # "false" hides the timer
+# round_minutes = "5"         # the timer rounds up to this step: 1, 5, 15 or 30 (else 5)
 
 # Extra filter chips, sorted by name: Name = "JQL"
 # [filters]

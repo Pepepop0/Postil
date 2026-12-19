@@ -2,10 +2,11 @@
 #![allow(dead_code)]
 
 use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use jira::time::parse_timestamp;
-use jira::{App, Http, Response};
+use jira::{App, Http, Response, Storage};
 use postil_sdk::{Button, Card, Component, Event, Field, Item, Metric};
 
 pub const BASE: &str = "https://demo.example.net";
@@ -16,10 +17,36 @@ struct Route {
     body: String,
 }
 
+pub struct Post {
+    pub url: String,
+    pub body: serde_json::Value,
+}
+
 #[derive(Clone, Default)]
 pub struct Fake {
     routes: Rc<RefCell<Vec<Route>>>,
     pub requests: Rc<RefCell<Vec<String>>>,
+    pub posts: Rc<RefCell<Vec<Post>>>,
+    replies: Rc<RefCell<VecDeque<(u16, String)>>>,
+}
+
+/// An in-memory `Storage` that outlives the `App`, to test restarts.
+#[derive(Clone, Default)]
+pub struct MemStorage {
+    pub files: Rc<RefCell<HashMap<String, Vec<u8>>>>,
+}
+
+impl Storage for MemStorage {
+    fn read(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
+        Ok(self.files.borrow().get(name).cloned())
+    }
+
+    fn write(&self, name: &str, data: &[u8]) -> Result<(), String> {
+        self.files
+            .borrow_mut()
+            .insert(name.to_owned(), data.to_vec());
+        Ok(())
+    }
 }
 
 impl Http for Fake {
@@ -38,6 +65,24 @@ impl Http for Fake {
             None => Err(format!("no route for {url}")),
         }
     }
+
+    /// Answers with the next queued reply, else `201 {}`.
+    fn post(&self, url: &str, body: &[u8]) -> Result<Response, String> {
+        let body = serde_json::from_slice(body).map_err(|error| error.to_string())?;
+        self.posts.borrow_mut().push(Post {
+            url: url.to_owned(),
+            body,
+        });
+        let (status, body) = self
+            .replies
+            .borrow_mut()
+            .pop_front()
+            .unwrap_or((201, "{}".to_owned()));
+        Ok(Response {
+            status,
+            body: body.into_bytes(),
+        })
+    }
 }
 
 pub fn fixture(name: &str) -> String {
@@ -49,6 +94,7 @@ pub struct Harness {
     pub app: App,
     pub fake: Fake,
     pub clock: Rc<Cell<u64>>,
+    pub storage: MemStorage,
 }
 
 pub fn start() -> u64 {
@@ -61,8 +107,18 @@ impl Harness {
         let fake = Fake::default();
         let clock = Rc::new(Cell::new(start()));
         let reader = clock.clone();
-        let app = App::new(Box::new(fake.clone()), Box::new(move || reader.get()));
-        let mut harness = Self { app, fake, clock };
+        let storage = MemStorage::default();
+        let app = App::new(
+            Box::new(fake.clone()),
+            Box::new(storage.clone()),
+            Box::new(move || reader.get()),
+        );
+        let mut harness = Self {
+            app,
+            fake,
+            clock,
+            storage,
+        };
         harness.file("/search/jql", "search.json");
         harness.file("/myself", "myself.json");
         harness.file("/issue/DEMO-1?", "issue.json");
@@ -70,6 +126,24 @@ impl Harness {
         harness.file("/issue/DEMO-1/worklog", "worklog_demo1.json");
         harness.file("/issue/DEMO-22/worklog", "worklog_demo22.json");
         harness
+    }
+
+    /// Queues the answer of the next POST.
+    pub fn reply_post(&mut self, status: u16, body: &str) {
+        self.fake
+            .replies
+            .borrow_mut()
+            .push_back((status, body.to_owned()));
+    }
+
+    /// A new `App` over the same fake network, storage and clock, as after a restart.
+    pub fn restart(&mut self) {
+        let reader = self.clock.clone();
+        self.app = App::new(
+            Box::new(self.fake.clone()),
+            Box::new(self.storage.clone()),
+            Box::new(move || reader.get()),
+        );
     }
 
     pub fn route(&mut self, needle: &str, status: u16, body: &str) {
@@ -93,7 +167,11 @@ impl Harness {
     }
 
     pub fn try_init(&mut self, config: &[(&str, &str)]) -> Result<Card, String> {
-        let mut fields = vec![field("base_url", BASE)];
+        self.try_init_at(BASE, config)
+    }
+
+    pub fn try_init_at(&mut self, base: &str, config: &[(&str, &str)]) -> Result<Card, String> {
+        let mut fields = vec![field("base_url", base)];
         fields.extend(config.iter().map(|(name, value)| field(name, value)));
         self.app.update(Event::Init(fields))
     }
@@ -112,6 +190,14 @@ impl Harness {
 
     pub fn submit(&mut self, value: &str) -> Card {
         self.send(Event::InputSubmitted(field("search", value)))
+    }
+
+    pub fn menu(&mut self, item: &str, entry: &str) -> Card {
+        self.send(Event::ItemMenu(field(item, entry)))
+    }
+
+    pub fn type_in(&mut self, id: &str, value: &str) -> Card {
+        self.send(Event::InputChanged(field(id, value)))
     }
 
     pub fn click(&mut self, id: &str) -> Card {
@@ -238,4 +324,36 @@ pub fn last_text(card: &Card) -> Option<String> {
         Some(Component::Text(text)) => Some(text.clone()),
         _ => None,
     }
+}
+
+pub fn notice(card: &Card) -> Option<String> {
+    card.notice.as_ref().map(|notice| notice.text.clone())
+}
+
+/// The value the host is told to show in the input `id`.
+pub fn input_value(card: &Card, id: &str) -> Option<String> {
+    card.body.iter().find_map(|component| match component {
+        Component::Input(spec) if spec.id == id => Some(spec.value.clone()),
+        _ => None,
+    })
+}
+
+/// Every button of the body, in order.
+pub fn body_buttons(card: &Card) -> Vec<Button> {
+    buttons_rows(card).into_iter().flatten().collect()
+}
+
+pub fn button_by_id(card: &Card, id: &str) -> Option<Button> {
+    body_buttons(card)
+        .into_iter()
+        .find(|button| button.id == id)
+}
+
+/// The local day number of `start()`, a Monday.
+pub fn monday() -> i64 {
+    i64::try_from(start() / 86_400).unwrap()
+}
+
+pub fn day_id(offset: i64) -> String {
+    format!("wl-day-{}", monday() + offset)
 }

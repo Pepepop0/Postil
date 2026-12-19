@@ -36,6 +36,17 @@ impl Store {
         id
     }
 
+    /// Adds a folder named `base`, or `base 2`, `base 3`... when the name is taken.
+    pub fn add_folder_unique(&mut self, base: &str) -> String {
+        let mut name = base.to_owned();
+        let mut n: u32 = 2;
+        while self.folders.iter().any(|folder| folder.name == name) {
+            name = format!("{base} {n}");
+            n += 1;
+        }
+        self.add_folder(&name)
+    }
+
     pub fn rename_folder(&mut self, id: &str, name: &str) -> Result<(), String> {
         self.folder(id)?;
         if let Some(folder) = self.folders.iter_mut().find(|folder| folder.id == id) {

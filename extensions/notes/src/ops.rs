@@ -10,6 +10,21 @@ use crate::text::is_blank;
 
 const ASSET_DIR: &str = "anexos/";
 
+/// What deleting a blank note does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyNotes {
+    Remove,
+    Archive,
+}
+
+/// What `delete_note` did.
+#[derive(Debug)]
+pub enum Deleted {
+    Removed,
+    /// Moved to the archive under this name.
+    Archived(String),
+}
+
 impl Store {
     /// Creates an empty note named `Sem título`; returns its file name.
     pub fn create_note(&mut self, folder: Option<&str>) -> Result<String, String> {
@@ -121,34 +136,37 @@ impl Store {
         Ok(())
     }
 
-    /// Deletes a blank note, archives a note with text.
-    pub fn delete_note(&mut self, file: &str) -> Result<(), String> {
+    /// Deletes a blank note when `empty` says so, otherwise archives it.
+    pub fn delete_note(&mut self, file: &str, empty: EmptyNotes) -> Result<Deleted, String> {
         let text = self.files.read(file)?;
         let Some(text) = text else {
             self.notes.remove(file);
             self.persist();
-            return Ok(());
+            return Ok(Deleted::Removed);
         };
-        if is_blank(&String::from_utf8_lossy(&text)) {
-            self.files.delete(file)?;
-            self.notes.remove(file);
-            self.persist();
-            return Ok(());
+        let removable = empty == EmptyNotes::Remove && is_blank(&String::from_utf8_lossy(&text));
+        if !removable {
+            return self.archive_note(file).map(Deleted::Archived);
         }
-        self.archive_note(file)
+        self.files.delete(file)?;
+        self.notes.remove(file);
+        self.persist();
+        Ok(Deleted::Removed)
     }
 
-    fn archive_note(&mut self, file: &str) -> Result<(), String> {
+    /// Moves the note into the archive folder; returns its name there.
+    fn archive_note(&mut self, file: &str) -> Result<String, String> {
         let taken = self.taken_in_archive()?;
         let name = file_name(&unique_name(stem(file), &|s| taken.contains(&file_name(s))));
         self.files.mkdir(ARCHIVE_DIR)?;
         self.files.rename(file, &join(ARCHIVE_DIR, &name))?;
         if let Some(mut rec) = self.notes.remove(file) {
             rec.set_file(name.clone());
-            self.archive.insert(name, rec);
+            rec.meta.archived_at = Some(self.now());
+            self.archive.insert(name.clone(), rec);
         }
         self.persist();
-        Ok(())
+        Ok(name)
     }
 
     /// Moves an archived note back to the root; returns its new file name.
@@ -158,6 +176,7 @@ impl Store {
         self.files.rename(&join(ARCHIVE_DIR, file), &name)?;
         if let Some(mut rec) = self.archive.remove(file) {
             rec.set_file(name.clone());
+            rec.meta.archived_at = None;
             if rec
                 .meta
                 .folder

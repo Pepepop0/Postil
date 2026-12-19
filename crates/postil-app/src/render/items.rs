@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, ParentElement, Rgba,
     SharedString, StatefulInteractiveElement, Styled, div, px,
 };
-use postil_host::{DropPosition, Event, Item, ItemsSpec};
+use postil_host::{Checkbox, ColorStyle, DropPosition, Event, Item, ItemsSpec};
 
 use super::components::BodyCtx;
 use super::link::open_link;
@@ -22,12 +22,30 @@ struct RowPos {
 pub(super) struct Rows<'a, 'b> {
     pub ctx: &'a BodyCtx<'b>,
     pub reorderable: bool,
+    pub color_style: ColorStyle,
+}
+
+/// How an item's color is drawn: a stripe at the row's start, a tint behind it, or both.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RowLook {
+    pub stripe: Option<Rgba>,
+    pub tint: Option<Rgba>,
+}
+
+pub fn row_look(style: ColorStyle, color: Option<Rgba>) -> RowLook {
+    let (stripe, tint) = match style {
+        ColorStyle::Bar => (color, None),
+        ColorStyle::Both => (color, color),
+        ColorStyle::Fill => (None, color),
+    };
+    RowLook { stripe, tint }
 }
 
 pub fn items_view(ix: usize, spec: &ItemsSpec, ctx: &BodyCtx) -> AnyElement {
     let env = Rows {
         ctx,
         reorderable: spec.reorderable,
+        color_style: spec.color_style,
     };
     let rows = spec.items.iter().enumerate().map(|(index, item)| {
         let pos = RowPos {
@@ -70,7 +88,8 @@ fn row_colors(item: &Item, accent: Option<Rgba>) -> (Rgba, Rgba, Rgba) {
 fn item_row(item: &Item, pos: RowPos, rows: &Rows) -> AnyElement {
     let ctx = rows.ctx;
     let accent = item.color.as_deref().and_then(theme::palette_color);
-    let (fill, hover, ring) = row_colors(item, accent);
+    let look = row_look(rows.color_style, accent);
+    let (fill, hover, ring) = row_colors(item, look.tint);
     let hint = ctx.drop_hint.filter(|hint| hint.target == item.id);
     let onto = hint.is_some_and(|h| h.position == DropPosition::Onto);
     let mut row = div()
@@ -92,8 +111,11 @@ fn item_row(item: &Item, pos: RowPos, rows: &Rows) -> AnyElement {
         .bg(fill)
         .hover(move |style| style.bg(hover))
         .cursor_pointer();
-    if let Some(color) = accent {
+    if let Some(color) = look.stripe {
         row = row.child(accent_bar(color));
+    }
+    if let Some(checkbox) = &item.checkbox {
+        row = row.child(checkbox_box(checkbox, item, pos, ctx));
     }
     let mut row = row.child(content(item)).child(trailing(item));
     if let Some(hint) = hint {
@@ -103,6 +125,41 @@ fn item_row(item: &Item, pos: RowPos, rows: &Rows) -> AnyElement {
     row = with_menu(row, item, pos, ctx);
     row = with_drag(row, item, rows);
     row.into_any_element()
+}
+
+/// The box at the row's start. Its click toggles the item and goes no further: the row neither
+/// reports a click nor starts a drag.
+fn checkbox_box(checkbox: &Checkbox, item: &Item, pos: RowPos, ctx: &BodyCtx) -> impl IntoElement {
+    let color = checkbox.color.as_deref().and_then(theme::palette_color);
+    let color = color.unwrap_or_else(theme::muted);
+    let (id, send, focus) = (item.id.clone(), ctx.sender(), ctx.focus.clone());
+    let boxed = div()
+        .id((
+            SharedString::from(format!("{}/{}/check", ctx.scope, pos.component)),
+            pos.index,
+        ))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(theme::CHECKBOX_SIZE))
+        .rounded(px(theme::RADIUS_CHIP))
+        .border_1()
+        .border_color(color)
+        .text_size(px(theme::META_TEXT_SIZE))
+        .text_color(theme::background())
+        .cursor_pointer()
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            if let Some(focus) = focus.as_ref().filter(|f| !f.contains_focused(window, cx)) {
+                window.focus(focus);
+            }
+            cx.stop_propagation();
+        })
+        .on_click(move |_, _, cx| send(Event::ItemToggled(id.clone()), cx));
+    match checkbox.checked {
+        true => boxed.bg(color).child(theme::CHECK_GLYPH),
+        false => boxed,
+    }
 }
 
 fn accent_bar(color: Rgba) -> impl IntoElement {

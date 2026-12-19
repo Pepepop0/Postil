@@ -156,7 +156,10 @@ fn timesheet_rows_open_the_issue_detail_and_back_returns_to_the_timesheet() {
     h.init();
     h.action("hours");
     let card = h.click("DEMO-1#1");
-    assert_eq!(headings(&card), ["DEMO-1 Fix the login page"]);
+    assert_eq!(
+        headings(&card),
+        ["DEMO-1 Fix the login page", "Apontar horas"]
+    );
     let card = h.action("back");
     assert_eq!(metric(&card).label, "Semana");
 }

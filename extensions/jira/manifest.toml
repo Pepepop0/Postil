@@ -2,9 +2,10 @@ id = "jira"
 title = "Jira"
 sdk = 3
 refresh_secs = 300
-capabilities = ["http"]
+capabilities = ["http", "storage"]
 
 [[http]]
 host_config = "base_url"
 auth = "basic"
 secret = "token"
+write_paths = ["/rest/api/*/issue/*/worklog"]

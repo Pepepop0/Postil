@@ -10,6 +10,8 @@ mod inline;
 mod keys;
 mod layout;
 mod line;
+mod lines;
+mod menu;
 mod motion;
 mod mouse;
 mod paint;
@@ -23,10 +25,9 @@ mod view;
 pub use buffer::{Motion, TextBuffer};
 pub use commands::Format;
 pub use edit::Edit;
-pub use format::{
-    LineFormat, cycle_heading, enter, heading_level, link, toggle_checkbox, toggle_lines, wrap,
-};
+pub use format::{LineFormat, enter, link, toggle_checkbox, toggle_lines, wrap};
 pub use history::GROUP_PAUSE;
+pub use lines::{cycle_heading, heading_level, set_heading, shift_indent};
 pub use motion::{word_left, word_range, word_right};
 pub use style::{
     LineKind, LineStyle, Look, Projection, StyleCache, StyleSpan, style_document, style_line,

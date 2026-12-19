@@ -1,9 +1,9 @@
-//! Typed GET requests with per-request error labels.
+//! Typed requests with per-request error labels: GETs decoded as JSON, and the worklog POST.
 
 use serde::de::DeserializeOwned;
 
-use crate::endpoints::Request;
-use crate::http::Http;
+use crate::endpoints::{Method, Request};
+use crate::http::{Http, Response};
 
 pub struct Client {
     http: Box<dyn Http>,
@@ -46,7 +46,7 @@ impl Client {
         base: &str,
         request: &Request,
     ) -> Result<Answer<T>, String> {
-        if !request.allowed() {
+        if request.method() != Method::Get {
             return Err(format!("{label}: refusing a request that is not read-only"));
         }
         let response = self.http.get(&request.url(base))?;
@@ -56,5 +56,19 @@ impl Client {
         serde_json::from_slice(&response.body)
             .map(Ok)
             .map_err(|error| format!("{label}: invalid response: {error}"))
+    }
+
+    /// Sends the JSON `body` of a write request; the caller reads the status and body.
+    pub fn post(
+        &self,
+        label: &str,
+        base: &str,
+        request: &Request,
+        body: &[u8],
+    ) -> Result<Response, String> {
+        if request.method() != Method::Post {
+            return Err(format!("{label}: refusing to POST a read request"));
+        }
+        self.http.post(&request.url(base), body)
     }
 }

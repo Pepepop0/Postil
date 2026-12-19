@@ -33,6 +33,7 @@ impl Hub {
             }),
             drop_hint: hint,
             draggable: card.last_good.as_ref().is_some_and(accepts_row_drags),
+            focus: card.focus.clone(),
         };
         let toolbar = card
             .last_good

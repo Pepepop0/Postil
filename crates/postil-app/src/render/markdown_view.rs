@@ -6,7 +6,7 @@ use gpui::{
     UnderlineStyle, div, px,
 };
 
-use super::images::{ImageStore, image_view};
+use super::images::{ImageBlock, ImageStore, image_view};
 use super::link::open_link;
 use super::markdown::{Align, Block, BlockCache, Span, Table, TextBlock, TextKind};
 use crate::theme;
@@ -32,7 +32,7 @@ pub fn markdown_view(
             match block {
                 Block::Text(text) => text_block(text, (scope.clone(), ix)),
                 Block::Code(code) => code_block(code),
-                Block::Image { alt, path } => image_view(images, alt, path),
+                Block::Image { alt, path } => image_block(images, (scope, ix), alt, path),
                 Block::Table(table) => table_block(table, scope, ix),
                 Block::Rule => div()
                     .h(px(1.0))
@@ -42,6 +42,25 @@ pub fn markdown_view(
             }
         }))
         .into_any_element()
+}
+
+/// An image with its menu when there is a store to read it from.
+fn image_block(
+    images: Option<&ImageStore>,
+    (scope, ix): (&SharedString, usize),
+    alt: &str,
+    path: &str,
+) -> AnyElement {
+    let Some(store) = images else {
+        return image_view(None, alt, path);
+    };
+    ImageBlock {
+        id: format!("{scope}/{ix}/image").into(),
+        store: store.clone(),
+        alt: alt.to_string(),
+        path: path.to_string(),
+    }
+    .into_any_element()
 }
 
 fn table_block(table: &Table, scope: &SharedString, ix: usize) -> AnyElement {

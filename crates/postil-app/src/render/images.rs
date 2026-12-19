@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -15,6 +16,14 @@ use gpui::{
 use postil_host::FileReader;
 
 use crate::theme;
+
+mod menu;
+mod open;
+
+pub use menu::{Action, ImageBlock, MenuEntry, copy_action, open_action, popup, viewer_entries};
+
+/// Launches the desktop viewer on a file.
+pub type Opener = Rc<dyn Fn(&Path) -> Result<(), String>>;
 
 /// A missing file is looked up again after this long.
 const RETRY_AFTER: Duration = Duration::from_secs(2);
@@ -48,6 +57,8 @@ enum Slot {
 pub struct ImageStore {
     reader: Rc<dyn AssetReader>,
     cache: Rc<RefCell<HashMap<String, Slot>>>,
+    scratch: PathBuf,
+    opener: Opener,
 }
 
 impl ImageStore {
@@ -55,6 +66,8 @@ impl ImageStore {
         Self {
             reader,
             cache: Rc::default(),
+            scratch: open::default_scratch(),
+            opener: open::xdg_opener(),
         }
     }
 

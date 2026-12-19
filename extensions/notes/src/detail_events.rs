@@ -3,6 +3,7 @@
 use crate::app::{App, Form, Open, View};
 use crate::ids;
 use crate::names::stem;
+use crate::text::is_blank;
 
 impl App {
     fn open_note(&mut self) -> Option<&mut Open> {
@@ -23,16 +24,30 @@ impl App {
     pub(crate) fn open(&mut self, file: &str) -> Result<(), String> {
         self.leave_open()?;
         let text = self.store.reload(file)?;
+        let reading = self.settings.open_formatted && !is_blank(&text);
         self.view = View::Detail(Open {
             file: file.to_owned(),
             text,
-            editing: !self.settings.open_formatted,
+            editing: !reading,
             title_draft: stem(file).to_owned(),
             dirty: false,
             fresh: false,
         });
         self.ui.selected = Some(file.to_owned());
         self.ui.form = Form::Closed;
+        self.store.set_last(Some(file));
+        Ok(())
+    }
+
+    /// Opens the note that was open when the extension last ran, if it is still there.
+    pub(crate) fn reopen_last(&mut self) -> Result<(), String> {
+        let Some(last) = self.store.prefs.last.clone() else {
+            return Ok(());
+        };
+        if self.store.notes.contains_key(&last) {
+            return self.open(&last);
+        }
+        self.store.set_last(None);
         Ok(())
     }
 
@@ -144,6 +159,7 @@ impl App {
     fn close(&mut self) -> Result<(), String> {
         self.leave_open()?;
         self.view = View::List;
+        self.store.set_last(None);
         Ok(())
     }
 
@@ -195,6 +211,7 @@ impl App {
         let renamed = store.rename_note(&open.file, title)?;
         open.file.clone_from(&renamed);
         self.ui.selected = Some(renamed.clone());
+        store.set_last(Some(&renamed));
         Ok(renamed)
     }
 

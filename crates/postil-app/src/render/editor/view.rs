@@ -11,6 +11,7 @@ use postil_host::Asset;
 
 use super::buffer::TextBuffer;
 use super::layout::Shared;
+use super::menu::EditorMenu;
 use super::style::StyleCache;
 use crate::render::images::ImageStore;
 
@@ -72,6 +73,7 @@ pub struct TextEditor {
     /// Line styles of the current text; `None` when stale.
     pub(super) styles: Option<StyleCache>,
     pub(super) dragging: bool,
+    pub(super) menu: Option<EditorMenu>,
     /// Edits not yet reported through `EditorEvent::Changed`.
     dirty: bool,
     debounce: Option<Task<()>>,
@@ -105,6 +107,7 @@ impl TextEditor {
             shared: Rc::default(),
             styles: None,
             dragging: false,
+            menu: None,
             dirty: false,
             debounce: None,
             _blur: blur,

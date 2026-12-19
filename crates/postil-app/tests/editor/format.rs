@@ -124,3 +124,44 @@ fn plain_fields_have_no_formatting_shortcuts(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-a ctrl-b ctrl-i ctrl-k");
     assert_eq!(text(&field, cx), "ab");
 }
+
+#[gpui::test]
+fn shortcut_strike_code_and_headings(cx: &mut TestAppContext) {
+    let (editor, cx) = open_doc(cx, "um é dois");
+    select(&editor, cx, 3..5);
+    for (keys, expected) in [
+        ("ctrl-shift-x", "um ~~é~~ dois"),
+        ("ctrl-shift-x", "um é dois"),
+        ("ctrl-shift-c", "um `é` dois"),
+        ("ctrl-shift-c", "um é dois"),
+    ] {
+        cx.simulate_keystrokes(keys);
+        assert_eq!(text(&editor, cx), expected, "{keys}");
+    }
+
+    // Ctrl+N sets the heading level of the line; the same level again removes it.
+    select(&editor, cx, 3..3);
+    for (keys, expected) in [
+        ("ctrl-1", "# um é dois"),
+        ("ctrl-1", "um é dois"),
+        ("ctrl-2", "## um é dois"),
+        ("ctrl-3", "### um é dois"),
+        ("ctrl-3", "um é dois"),
+    ] {
+        cx.simulate_keystrokes(keys);
+        assert_eq!(text(&editor, cx), expected, "{keys}");
+    }
+
+    // Every selected line takes the level of the first one; one undo step undoes it all.
+    editor.update(cx, |e, cx| e.replace_text("a\n# b\nc", cx));
+    select(&editor, cx, 0..7);
+    cx.simulate_keystrokes("ctrl-2");
+    assert_eq!(text(&editor, cx), "## a\n## b\n## c");
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(text(&editor, cx), "a\n# b\nc");
+
+    // Plain Ctrl+C and Ctrl+X keep copying and cutting.
+    select(&editor, cx, 0..1);
+    cx.simulate_keystrokes("ctrl-x");
+    assert_eq!(text(&editor, cx), "\n# b\nc");
+}

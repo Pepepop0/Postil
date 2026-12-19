@@ -1,7 +1,5 @@
 //! Event handling for the list view: chips, folders, selection, menus, drag and drop.
 
-use postil_sdk::{Drop as DropEvent, DropPosition};
-
 use crate::app::{App, Form, View};
 use crate::ids;
 use crate::listing::Filter;
@@ -43,6 +41,14 @@ impl App {
                 self.view = View::Archive(None);
                 Ok(())
             }
+            ids::FOCUS_SEARCH => {
+                self.ui.focus_search = true;
+                self.ui.form = Form::Closed;
+                Ok(())
+            }
+            chip if chip.starts_with(ids::OPEN_FOLDER_PREFIX) => {
+                self.open_folder(&chip[ids::OPEN_FOLDER_PREFIX.len()..])
+            }
             chip => {
                 self.select_chip(chip);
                 Ok(())
@@ -51,6 +57,10 @@ impl App {
     }
 
     fn select_chip(&mut self, chip: &str) {
+        if let Some(color) = chip.strip_prefix(ids::CHIP_COLOR_PREFIX) {
+            self.toggle_color_filter(color);
+            return;
+        }
         let filter = match chip {
             ids::CHIP_ALL => Filter::All,
             ids::CHIP_NONE => Filter::NoFolder,
@@ -60,6 +70,13 @@ impl App {
             },
         };
         self.ui.filter = filter;
+        self.ui.form = Form::Closed;
+    }
+
+    /// Picking the active color again clears the filter.
+    fn toggle_color_filter(&mut self, color: &str) {
+        let active = self.ui.color.as_deref() == Some(color);
+        self.ui.color = (!active).then(|| color.to_owned());
         self.ui.form = Form::Closed;
     }
 
@@ -95,7 +112,7 @@ impl App {
     /// File names in display order for the current scope and search.
     pub(crate) fn visible_files(&self) -> Vec<String> {
         self.store
-            .visible(&self.ui.filter, &self.ui.query)
+            .visible(&self.ui.filter, self.ui.color.as_deref(), &self.ui.query)
             .into_iter()
             .map(|rec| rec.file.clone())
             .collect()
@@ -128,18 +145,6 @@ impl App {
         self.store.set_pinned(file, !pinned)
     }
 
-    /// Deletes or archives a note and leaves the detail view when it was the open one.
-    pub(crate) fn delete(&mut self, file: &str) -> Result<(), String> {
-        self.store.delete_note(file)?;
-        if self.ui.selected.as_deref() == Some(file) {
-            self.ui.selected = None;
-        }
-        if matches!(&self.view, View::Detail(open) if open.file == file) {
-            self.view = View::List;
-        }
-        Ok(())
-    }
-
     pub(crate) fn list_menu(&mut self, file: &str, value: &str) -> Result<(), String> {
         match value {
             ids::PIN => self.toggle_pin(file),
@@ -164,34 +169,9 @@ impl App {
                 .set_color(file, Some(color).filter(|c| *c != ids::NONE));
         }
         if let Some(folder) = value.strip_prefix(ids::MOVE_PREFIX) {
-            return self
-                .store
-                .set_folder(file, Some(folder).filter(|f| *f != ids::NONE));
+            return self.move_note(file, Some(folder).filter(|f| *f != ids::NONE));
         }
         Ok(())
-    }
-
-    pub(crate) fn on_dropped(&mut self, drop: &DropEvent) -> Result<(), String> {
-        if !matches!(self.view, View::List) {
-            return Ok(());
-        }
-        match drop.position {
-            DropPosition::Onto => self.drop_on_chip(&drop.item, &drop.target),
-            DropPosition::Before => self.store.reorder(&drop.item, &drop.target, false),
-            DropPosition::After => self.store.reorder(&drop.item, &drop.target, true),
-        }
-    }
-
-    fn drop_on_chip(&mut self, file: &str, chip: &str) -> Result<(), String> {
-        match chip {
-            ids::CHIP_ARCHIVE => self.delete(file),
-            ids::CHIP_NONE => self.store.set_folder(file, None),
-            ids::CHIP_ALL => Ok(()),
-            _ => match chip.strip_prefix(ids::CHIP_FOLDER_PREFIX) {
-                Some(id) => self.store.set_folder(file, Some(id)),
-                None => Ok(()),
-            },
-        }
     }
 
     pub(crate) fn list_input_changed(&mut self, name: &str, value: String) -> Result<(), String> {

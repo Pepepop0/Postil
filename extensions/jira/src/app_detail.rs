@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::client::Client;
 use crate::endpoints::Request;
+use crate::form::WorklogForm;
 use crate::key::IssueKey;
 use crate::model::{Comments, Issue, Worklogs};
 use crate::state::{DetailData, DetailState, Tab, View};
@@ -40,6 +41,7 @@ impl App {
             key,
             origin,
             data,
+            form: WorklogForm::new(self.local().today()),
             error: None,
         }));
         Ok(())
@@ -57,12 +59,16 @@ impl App {
         Ok(())
     }
 
-    pub(crate) fn go_back(&mut self) {
-        if let View::Detail(detail) = &self.view {
-            self.view = match detail.origin {
-                Tab::Hours => View::Hours,
-                Tab::List => View::List,
-            };
+    /// Back to the list or the timesheet; the sheet reloads if a worklog was written since.
+    pub(crate) fn go_back(&mut self) -> Result<(), String> {
+        let View::Detail(detail) = &self.view else {
+            return Ok(());
+        };
+        match detail.origin {
+            Tab::Hours if self.hours.stale => return self.open_week(self.hours.monday),
+            Tab::Hours => self.view = View::Hours,
+            Tab::List => self.view = View::List,
         }
+        Ok(())
     }
 }

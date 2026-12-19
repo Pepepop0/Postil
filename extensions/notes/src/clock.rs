@@ -33,6 +33,11 @@ impl Local {
         (signed(secs) + i64::from(self.offset)).div_euclid(86_400)
     }
 
+    /// The local day number (days since 1970-01-01).
+    pub fn today(&self) -> i64 {
+        self.day(self.now)
+    }
+
     fn days_ago(&self, then: u64) -> i64 {
         self.day(self.now) - self.day(then)
     }
