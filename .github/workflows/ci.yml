@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "refactor/**"]
+  pull_request:
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: fmt, clippy, extensions, tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # GPUI links against the windowing and font libraries of the desktop.
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxcb1-dev libx11-xcb-dev libxcb-xkb-dev libfontconfig-dev \
+            libvulkan-dev libasound2-dev
+
+      # rust-toolchain.toml pins the compiler, the components and the wasm target.
+      - name: Rust toolchain
+        run: rustup show active-toolchain
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build the extensions
+        run: POSTIL_HOME="$(mktemp -d)" scripts/build-extensions.sh
+
+      - name: The Core does not know the extensions by name
+        run: "! grep -rniE 'jira|gitlab|notes|tasks' crates/postil-app/src crates/postil-host/src"
+
+      - name: Tests
+        run: cargo test --workspace
