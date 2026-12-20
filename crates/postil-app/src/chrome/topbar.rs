@@ -235,7 +235,7 @@ fn button(id: &'static str, glyph: Icon, size: f32, color: Rgba) -> Stateful<Div
         .text_color(color)
         .cursor_pointer()
         .hover(|style| style.bg(theme::state_hover()))
-        .child(icon(glyph, size))
+        .child(icon(glyph, size, color))
 }
 
 /// An icon button that dispatches `action` along the focus path.

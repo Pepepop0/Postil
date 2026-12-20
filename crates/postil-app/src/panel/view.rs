@@ -107,7 +107,7 @@ impl Hub {
                     .on_click(
                         cx.listener(move |hub, _, _, cx| hub.set_sidebar_collapsed(&id, true, cx)),
                     )
-                    .child(icon(Icon::Panel, 15.0)),
+                    .child(icon(Icon::Panel, 15.0, theme::text_3())),
             )
     }
 }
@@ -168,7 +168,7 @@ fn chevron_slot(card: &str, ix: usize, row: &PanelRow, outbox: &Outbox) -> impl 
     };
     slot.cursor_pointer()
         .on_click(move |_, _, cx| outbox.send(Event::NodeToggled(id.clone()), cx))
-        .child(icon(glyph, theme::ICON_SIZE_SMALL))
+        .child(icon(glyph, theme::ICON_SIZE_SMALL, theme::text_3()))
 }
 
 fn label_area(card: &str, ix: usize, row: &PanelRow, outbox: &Outbox) -> impl IntoElement {

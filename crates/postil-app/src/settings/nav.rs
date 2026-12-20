@@ -168,7 +168,15 @@ impl SettingsView {
             .on_click(
                 cx.listener(move |view, _, window, cx| view.show_page(page.clone(), window, cx)),
             )
-            .child(icon(item.icon, NAV_ICON_SIZE))
+            .child(icon(
+                item.icon,
+                NAV_ICON_SIZE,
+                if current {
+                    theme::text_1()
+                } else {
+                    theme::text_2()
+                },
+            ))
             .child(div().truncate().child(item.label))
     }
 }
@@ -183,7 +191,11 @@ fn nav_title() -> impl IntoElement {
         .text_size(px(theme::TEXT_SIZE))
         .font_weight(theme::WEIGHT_SEMIBOLD)
         .text_color(theme::text_1())
-        .child(icon(Icon::Settings, theme::ICON_SIZE_TOPBAR).text_color(theme::text_2()))
+        .child(icon(
+            Icon::Settings,
+            theme::ICON_SIZE_TOPBAR,
+            theme::text_2(),
+        ))
         .child("Configurações")
 }
 

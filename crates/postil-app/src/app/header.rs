@@ -43,7 +43,7 @@ impl Hub {
             .tooltip_text(hint)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |hub, _, _, cx| hub.toggle_expanded(&id, cx)))
-            .child(icon(glyph, 15.0));
+            .child(icon(glyph, 15.0, theme::text_3()));
         div()
             .ml_auto()
             .flex()

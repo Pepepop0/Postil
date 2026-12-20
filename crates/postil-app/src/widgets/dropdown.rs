@@ -207,7 +207,7 @@ impl Dropdown {
             .child(option.label.clone())
             .children(
                 (self.selected == Some(ix))
-                    .then(|| icon(Icon::Check, theme::ICON_SIZE_SMALL).text_color(theme::accent())),
+                    .then(|| icon(Icon::Check, theme::ICON_SIZE_SMALL, theme::accent())),
             )
             .on_click(cx.listener(move |dropdown, _, _, cx| dropdown.choose(ix, cx)))
             .into_any_element()
@@ -249,7 +249,11 @@ impl Render for Dropdown {
                     .size_full(),
             )
             .child(div().flex_1().truncate().child(self.button_label()))
-            .child(icon(Icon::ChevronDown, theme::ICON_SIZE_SMALL).text_color(theme::text_2()));
+            .child(icon(
+                Icon::ChevronDown,
+                theme::ICON_SIZE_SMALL,
+                theme::text_2(),
+            ));
         div()
             .child(button)
             .children(self.open.then(|| self.menu(cx)))

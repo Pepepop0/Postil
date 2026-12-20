@@ -93,8 +93,8 @@ impl ExtensionsPage {
         let lead = icon(
             Icon::named(&ext.icon).unwrap_or(Icon::Puzzle),
             theme::ICON_SIZE,
-        )
-        .text_color(theme::text_2());
+            theme::text_2(),
+        );
         let mut controls = div()
             .flex()
             .items_center()

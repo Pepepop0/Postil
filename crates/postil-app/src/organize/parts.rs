@@ -21,7 +21,7 @@ const DIMMED: f32 = 0.5;
 
 /// The icon at the right end of a card header: the header is the drag area.
 pub fn drag_icon() -> Svg {
-    icon(Icon::Grip, DRAG_ICON_SIZE).text_color(theme::text_2())
+    icon(Icon::Grip, DRAG_ICON_SIZE, theme::text_2())
 }
 
 /// How card content looks and behaves in organize mode.

@@ -173,7 +173,7 @@ impl PaletteView {
             .gap(px(theme::SPACE_12))
             .border_b_1()
             .border_color(theme::border())
-            .child(icon(Icon::Search, 18.0).text_color(theme::text_2()))
+            .child(icon(Icon::Search, 18.0, theme::text_2()))
             .child(div().flex_1().child(self.field.clone()))
             .child(key_cap("Esc"))
     }

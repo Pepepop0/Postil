@@ -137,7 +137,7 @@ impl Hub {
                     }),
                 )
             })
-            .child(icon(Icon::Puzzle, theme::ICON_SIZE).text_color(theme::muted()))
+            .child(icon(Icon::Puzzle, theme::ICON_SIZE, theme::muted()))
             .child(card.display_title().to_string())
             .child(self.header_controls(card, cx))
     }

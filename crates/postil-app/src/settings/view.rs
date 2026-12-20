@@ -147,7 +147,7 @@ impl SettingsView {
             .cursor_pointer()
             .hover(|style| style.bg(theme::state_hover()))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close)))
-            .child(icon(Icon::X, theme::ICON_SIZE_TOPBAR).text_color(theme::text_2()))
+            .child(icon(Icon::X, theme::ICON_SIZE_TOPBAR, theme::text_2()))
     }
 }
 

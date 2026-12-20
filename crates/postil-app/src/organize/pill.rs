@@ -41,7 +41,7 @@ pub fn pill(on_done: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> i
                 .border_1()
                 .border_color(theme::border_strong())
                 .text_size(px(12.5))
-                .child(icon(Icon::Layout, 14.0).text_color(theme::accent()))
+                .child(icon(Icon::Layout, 14.0, theme::accent()))
                 .child(
                     div()
                         .font_weight(theme::WEIGHT_MEDIUM)

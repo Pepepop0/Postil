@@ -1,10 +1,11 @@
 //! The built-in line icons: SVG files embedded in the binary and served to gpui as assets.
 //!
-//! Icons are tinted by the text color of the element that draws them.
+//! gpui's `svg` does not inherit the text color of its parent, so every icon is drawn with an
+//! explicit color: forgetting it paints the glyph in the default (invisible) color.
 
 use std::borrow::Cow;
 
-use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, svg};
+use gpui::{AssetSource, Result, Rgba, SharedString, Styled, Svg, px, svg};
 
 /// The asset path and the SVG source of `assets/icons/<name>.svg`.
 macro_rules! embedded {
@@ -100,9 +101,13 @@ impl Icon {
     }
 }
 
-/// An icon of `size` px, drawn in the current text color.
-pub fn icon(icon: Icon, size: f32) -> Svg {
-    svg().path(icon.path()).size(px(size)).flex_none()
+/// An icon of `size` px in `color`.
+pub fn icon(icon: Icon, size: f32, color: Rgba) -> Svg {
+    svg()
+        .path(icon.path())
+        .size(px(size))
+        .flex_none()
+        .text_color(color)
 }
 
 /// Serves the embedded icons; register it with `Application::with_assets`.

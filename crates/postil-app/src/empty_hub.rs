@@ -54,7 +54,7 @@ fn tile() -> impl IntoElement {
         .bg(theme::state_selected())
         .border_1()
         .border_color(theme::border_strong())
-        .child(icon(Icon::Puzzle, 22.0).text_color(theme::text_1()))
+        .child(icon(Icon::Puzzle, 22.0, theme::text_1()))
 }
 
 fn paragraph() -> impl IntoElement {
@@ -87,7 +87,7 @@ fn primary_button(
         .text_color(theme::accent_on())
         .cursor_pointer()
         .on_click(on_click)
-        .child(icon(Icon::Settings, 14.0))
+        .child(icon(Icon::Settings, 14.0, theme::accent_on()))
         .child(OPEN_SETTINGS_LABEL)
 }
 
