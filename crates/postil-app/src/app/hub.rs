@@ -119,7 +119,7 @@ impl Hub {
             card.focus = Some(cx.focus_handle());
             card.send_size(SizeClass::Compact);
         }
-        hub.listen_to_topbar(cx);
+        hub.listen_to_topbar(window, cx);
         window.focus(&hub.root_focus, cx);
         // The channel closes by itself when the last extension thread ends.
         let inbox = boot.updates;
@@ -186,7 +186,7 @@ impl Hub {
         cx.notify();
     }
 
-    fn flush_documents(&self, cx: &mut App) {
+    pub(super) fn flush_documents(&self, cx: &mut App) {
         for card in &self.cards {
             widgets::flush_documents(card, cx);
         }

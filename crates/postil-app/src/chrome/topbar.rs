@@ -32,6 +32,8 @@ const PANEL_TOGGLE_LEFT: f32 = 12.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TopbarEvent {
     TogglePanel,
+    /// The close button was pressed; the owner flushes what it holds and closes the window.
+    Close,
 }
 
 impl EventEmitter<TopbarEvent> for Topbar {}
@@ -177,17 +179,13 @@ impl Topbar {
             )
     }
 
-    fn window_controls(&self, window: &Window) -> impl IntoElement {
+    fn window_controls(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let maximize = if window.is_maximized() {
             Icon::Restore
         } else {
             Icon::Maximize
         };
-        let (minimize_with, toggle_with, close_with) = (
-            self.actions.clone(),
-            self.actions.clone(),
-            self.actions.clone(),
-        );
+        let (minimize_with, toggle_with) = (self.actions.clone(), self.actions.clone());
         div()
             .flex()
             .items_center()
@@ -201,7 +199,7 @@ impl Topbar {
             )
             .child(
                 control("window-close", Icon::Close)
-                    .on_click(move |_: &ClickEvent, window, _| close_with.close(window)),
+                    .on_click(cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(TopbarEvent::Close))),
             )
     }
 }
@@ -219,7 +217,7 @@ impl Render for Topbar {
             .child(self.drag_area(cx))
             .child(self.icon_group())
             .child(div().w(px(GROUP_GAP)).flex_shrink_0())
-            .child(self.window_controls(window))
+            .child(self.window_controls(window, cx))
             .child(div().w(px(RIGHT_MARGIN)).flex_shrink_0())
     }
 }

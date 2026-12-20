@@ -1,7 +1,6 @@
 //! One card: title bar (drag to move), body and the resize handle.
 
-use super::card::CardState;
-use super::header::collapse_on_escape;
+use super::card::{CardState, all_components};
 use super::hub::{DragStart, Hub};
 use crate::grid::{DragKind, PixelRect};
 use crate::icons::{Icon, icon};
@@ -30,7 +29,6 @@ impl Hub {
             .map(|last| last.shortcuts.clone())
             .unwrap_or_default();
         let toggle = card.last_good.as_ref().and_then(toggle_action);
-        let expanded = self.expanded.as_deref() == Some(card.id.as_str());
         let organizing = self.organize;
         let dragging = self.dragging(&card.id);
         div()
@@ -61,9 +59,6 @@ impl Hub {
                     ))
                 },
             )
-            .when(expanded, |el| {
-                el.on_key_down(cx.listener(collapse_on_escape))
-            })
             .child(self.title_bar(card, dragging, cx))
             .child(self.card_content(card, bounds.width, dragging, cx))
             .children(self.notice_toast(card, cx).filter(|_| !organizing))
@@ -95,7 +90,13 @@ impl Hub {
     ) -> AnyElement {
         let body = self.card_body(card, width, cx);
         match self.organize {
-            true => organize::inert(body, !dragging),
+            true => organize::inert(
+                body,
+                organize::Inert {
+                    dimmed: !dragging,
+                    blocks_pointer: self.active_drag.is_none(),
+                },
+            ),
             false => body,
         }
     }
@@ -200,7 +201,7 @@ impl CardKeys {
 }
 
 fn toggle_action(card: &Card) -> Option<String> {
-    card.body.iter().find_map(|component| match component {
+    all_components(card).find_map(|component| match component {
         Component::Markdown(doc) if doc.editable => doc.toggle_action.clone(),
         _ => None,
     })

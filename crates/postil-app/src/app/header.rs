@@ -71,14 +71,14 @@ fn esc_chip() -> impl IntoElement {
         .child("Esc")
 }
 
-/// Esc brings an expanded card back to the grid.
+/// Esc brings an expanded card back to the grid, wherever the focus is under the hub.
 pub(super) fn collapse_on_escape(
     hub: &mut Hub,
     event: &KeyDownEvent,
     _: &mut Window,
     cx: &mut Context<Hub>,
 ) {
-    if event.keystroke.key != "escape" || event.keystroke.modifiers.modified() {
+    if event.keystroke.key != "escape" || event.keystroke.modifiers.modified() || hub.modal_open() {
         return;
     }
     hub.collapse_card(cx);

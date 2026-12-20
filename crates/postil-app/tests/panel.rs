@@ -322,8 +322,7 @@ mod expanded {
         assert_eq!(path(&h, cx), None);
 
         expand(&h, cx);
-        // A press inside the card focuses it, so the key reaches its handler.
-        cx.simulate_click(point(px(800.0), px(500.0)), Modifiers::none());
+        // The hub handles Esc itself, wherever the focus is.
         cx.simulate_keystrokes("escape");
         assert_eq!(
             h.hub

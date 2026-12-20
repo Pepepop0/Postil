@@ -11,6 +11,7 @@ use settings::Config;
 
 thread_local! {
     static CONFIG: RefCell<Config> = const { RefCell::new(Config { base_url: None }) };
+    static LAST_CARD: RefCell<Option<Card>> = const { RefCell::new(None) };
 }
 
 struct GitLab;
@@ -68,9 +69,17 @@ impl Guest for GitLab {
             Event::SettingsAction(id) if id == settings::TEST_CONNECTION => {
                 return Ok(settings::notice_card(test_connection()));
             }
+            // A size change must not hit the network again: show what was fetched last.
+            Event::Resized(_) => {
+                if let Some(card) = LAST_CARD.with(|last| last.borrow().clone()) {
+                    return Ok(card);
+                }
+            }
             _ => {}
         }
-        fetch()
+        let card = fetch()?;
+        LAST_CARD.with(|last| *last.borrow_mut() = Some(card.clone()));
+        Ok(card)
     }
 }
 

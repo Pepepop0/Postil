@@ -41,11 +41,9 @@ pub const ITEM_PAD_X: f32 = 12.0;
 pub const ACCENT_BAR_WIDTH: f32 = 3.0;
 pub const CARET_WIDTH: f32 = 2.0;
 
-pub const RESIZE_HANDLE: f32 = 14.0;
 pub const BUTTON_HEIGHT: f32 = 28.0;
 pub const BUTTON_PAD_X: f32 = 10.0;
 pub const CONTROL_HEIGHT: f32 = 26.0;
-pub const INPUT_HEIGHT: f32 = 32.0;
 pub const CHIP_HEIGHT: f32 = 24.0;
 
 pub const ICON_SIZE: f32 = 16.0;
@@ -63,10 +61,8 @@ pub const ITEM_TINT: f32 = 0.09;
 pub const ITEM_TINT_HOVER: f32 = 0.16;
 pub const ITEM_TINT_SELECTED: f32 = 0.24;
 
-pub const DISPLAY_TEXT_SIZE: f32 = 34.0;
 pub const TITLE_LARGE_TEXT_SIZE: f32 = 26.0;
 pub const TITLE_TEXT_SIZE: f32 = 20.0;
-pub const SUBTITLE_LARGE_TEXT_SIZE: f32 = 18.0;
 pub const TEXT_SIZE: f32 = 13.0;
 pub const EDITOR_TEXT_SIZE: f32 = 14.0;
 pub const SMALL_TEXT_SIZE: f32 = 12.0;

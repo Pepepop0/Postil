@@ -230,8 +230,11 @@ impl TextField {
         cx.emit(TextFieldEvent::Submitted(self.restore.clone()));
     }
 
+    /// Escape reverts an edit; with nothing to revert the key goes on to the dialog around.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.line.text() != self.restore {
+        if self.line.text() == self.restore {
+            cx.propagate();
+        } else {
             let restore = self.restore.clone();
             self.line.set_text(&restore);
             self.text_changed(window, cx);

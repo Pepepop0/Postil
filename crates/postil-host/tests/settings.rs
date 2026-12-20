@@ -154,6 +154,20 @@ mod settings {
     }
 
     #[test]
+    fn pasted_secret_loses_surrounding_whitespace() {
+        let env = start("", FakeSecrets::default());
+        env.extension
+            .commit_setting(&env.spec(), "token", "  hunter2\r\n")
+            .unwrap();
+        let stored = env.fakes.secrets.stored.lock().unwrap().clone();
+        assert_eq!(stored["fixture/token"], "hunter2");
+        env.extension
+            .commit_setting(&env.spec(), "token", " \n ")
+            .unwrap();
+        assert_eq!(env.extension.secret_state("token"), SecretState::Missing);
+    }
+
+    #[test]
     fn without_keyring_field_is_disabled() {
         let env = start("", FakeSecrets::unavailable());
         let state = env.extension.secret_state("token");

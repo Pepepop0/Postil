@@ -115,8 +115,10 @@ impl Runner {
             Some(instance) => instance.settings(),
             None => Err(CallError::Failed("extension stopped; reload it".to_owned())),
         };
-        if matches!(result, Err(CallError::Trap(_))) {
+        if let Err(CallError::Trap(message)) = &result {
             self.instance = None;
+            // The card must show the failure too, not only the settings page.
+            self.publish(Err(message.clone()));
         }
         // The receiver is gone when the dialog closed before the answer arrived.
         let _ = answer.send_blocking(result.map_err(|e| e.message().to_owned()));

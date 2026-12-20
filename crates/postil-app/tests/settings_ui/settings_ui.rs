@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{AppContext, TestAppContext};
+use gpui::{AppContext, TestAppContext, VisualContext};
 use postil_app::actions::OpenSettings;
 use postil_app::settings::{Control, Page, RowEvent, RowInit, SettingRow};
 use postil_app::theme::Density;

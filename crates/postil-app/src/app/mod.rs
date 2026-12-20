@@ -13,6 +13,7 @@ mod hub;
 mod inputs;
 mod menu;
 mod notice;
+mod notifier;
 mod organize;
 mod palette;
 mod persist;

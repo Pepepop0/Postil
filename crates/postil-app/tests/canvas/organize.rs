@@ -186,3 +186,67 @@ fn is_off_after_restart(cx: &mut TestAppContext) {
         assert!(!text.contains("organize"), "{file}: {text}");
     }
 }
+
+#[gpui::test]
+fn drag_follows_the_pointer_over_another_card(cx: &mut TestAppContext) {
+    let home = two_cards();
+    let (hub, cx) = open(cx, &home);
+    set_organize(&hub, cx, true);
+    let metrics = hub.read_with(cx, |hub, _| hub.metrics);
+    let (pitch_x, pitch_y) = (
+        metrics.col_width + metrics.gap,
+        metrics.row_height + metrics.gap,
+    );
+
+    // The pointer ends inside the body of "beta", which sits to the right of "alpha".
+    let grab = title_of_alpha();
+    cx.simulate_mouse_down(grab, MouseButton::Left, Modifiers::none());
+    let over_beta = point(grab.x + px(pitch_x * 4.0), grab.y + px(pitch_y * 3.0));
+    cx.simulate_mouse_move(over_beta, MouseButton::Left, Modifiers::none());
+    let proposal = hub.read_with(cx, |hub, _| {
+        hub.active_drag.as_ref().and_then(|a| a.proposal)
+    });
+    assert_eq!(
+        proposal,
+        Some(Rect {
+            x: 4,
+            y: 3,
+            ..START
+        })
+    );
+
+    // And on to a free spot below it.
+    let free = point(grab.x + px(pitch_x * 4.0), grab.y + px(pitch_y * 8.0));
+    cx.simulate_mouse_move(free, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(free, MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        grid_rect(&hub, cx, "alpha"),
+        Some(Rect {
+            x: 4,
+            y: 8,
+            ..START
+        })
+    );
+}
+
+#[gpui::test]
+fn shrinking_follows_the_pointer_into_the_card(cx: &mut TestAppContext) {
+    let home = two_cards();
+    let (hub, cx) = open(cx, &home);
+    set_organize(&hub, cx, true);
+    let pitch_y = hub.read_with(cx, |hub, _| hub.metrics.row_height + hub.metrics.gap);
+    let handle = handle_of_alpha(&hub, cx);
+
+    cx.simulate_mouse_down(handle, MouseButton::Left, Modifiers::none());
+    let inside = point(handle.x, handle.y - px(pitch_y * 2.0));
+    cx.simulate_mouse_move(inside, MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        hub.read_with(cx, |h, _| h.resize_hint()).as_deref(),
+        Some("4 × 5")
+    );
+    cx.simulate_mouse_up(inside, MouseButton::Left, Modifiers::none());
+    assert_eq!(
+        grid_rect(&hub, cx, "alpha").map(|r| r.h),
+        Some(DEFAULT_H - 2)
+    );
+}

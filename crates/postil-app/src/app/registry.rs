@@ -4,12 +4,15 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use async_channel::Sender;
 use postil_host::manifest::{DEFAULT_ICON, Manifest};
 use postil_host::{Extension, Host, LoadResult, SettingsSpec, Update};
 
 use super::card::CardState;
+use super::notifier::NotificationsFlag;
 use crate::grid::Placement;
 use crate::paths::Paths;
 use crate::state::{AppPrefs, Preset};
@@ -78,6 +81,8 @@ pub struct Registry {
     /// Unreadable state files that were set aside; shown in Settings.
     pub warnings: Vec<String>,
     pub prefs: AppPrefs,
+    /// The `notifications` preference as the notifier of the extensions reads it.
+    pub notifications: NotificationsFlag,
     pub presets: Vec<Preset>,
     actions: ActionLog,
     /// Ids being loaded in the background by an activation.
@@ -97,6 +102,7 @@ impl Registry {
             hidden: Vec::new(),
             warnings: Vec::new(),
             prefs: AppPrefs::default(),
+            notifications: Arc::new(AtomicBool::new(true)),
             presets: crate::state::presets(),
             actions: ActionLog::default(),
             loading: Vec::new(),

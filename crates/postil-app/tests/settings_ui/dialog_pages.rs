@@ -92,3 +92,36 @@ fn ctrl_comma_and_the_action_open_settings_once(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     assert!(!hub.read_with(cx, |hub, _| hub.settings_open()));
 }
+
+#[gpui::test]
+fn escape_closes_settings_from_the_search_field(cx: &mut TestAppContext) {
+    cx.update(postil_app::widgets::bind_keys);
+    let (env, cx) = open_settings(cx, Arc::default());
+    let search = env
+        .view
+        .read_with(cx, |view, _| view.search_field().clone());
+    cx.focus(&search);
+
+    cx.simulate_keystrokes("escape");
+    assert!(!env.hub.read_with(cx, |hub, _| hub.settings_open()));
+}
+
+#[gpui::test]
+fn escape_reverts_a_row_field_first_and_closes_on_the_second_press(cx: &mut TestAppContext) {
+    cx.update(postil_app::widgets::bind_keys);
+    let (env, cx) = open_settings(cx, Arc::default());
+    let page = crate::support::show_fixture_page(&env, cx);
+    let url = crate::support::row(&page, cx, "base_url");
+    let field = crate::support::text_field(&url, cx);
+    let before = field.read_with(cx, |field, _| field.text().to_owned());
+    cx.focus(&field);
+
+    cx.simulate_keystrokes("x");
+    assert_ne!(field.read_with(cx, |field, _| field.text().to_owned()), before);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(field.read_with(cx, |field, _| field.text().to_owned()), before);
+    assert!(env.hub.read_with(cx, |hub, _| hub.settings_open()));
+
+    cx.simulate_keystrokes("escape");
+    assert!(!env.hub.read_with(cx, |hub, _| hub.settings_open()));
+}

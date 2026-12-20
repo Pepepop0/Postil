@@ -131,18 +131,12 @@ pub fn extension_rows(hub: &Hub) -> Vec<ExtRow> {
         })
         .collect();
     let missing = registry.missing.iter().map(|id| {
-        unusable(
-            id,
-            "Não há extensão com este nome na pasta de extensões",
-            true,
-        )
+        let why = "Não há extensão com este nome na pasta de extensões";
+        unusable(id, why, registry.is_active(id))
     });
     let repeated = registry.duplicated.iter().map(|id| {
-        unusable(
-            id,
-            "Listada mais de uma vez em extensions.toml; só a primeira vale",
-            false,
-        )
+        let why = "Listada mais de uma vez em extensions.toml; só a primeira vale";
+        unusable(id, why, registry.is_active(id))
     });
     rows.extend(missing.chain(repeated));
     rows

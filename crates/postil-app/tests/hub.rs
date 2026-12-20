@@ -207,3 +207,59 @@ fn switching_the_editor_off_sends_the_edit_that_was_still_pending(cx: &mut TestA
     assert_eq!(*recorder.0.borrow(), [Event::TextChanged("hi".to_string())]);
     assert!(hub.read_with(cx, |hub, _| hub.cards[0].widgets.documents.is_empty()));
 }
+
+/// Records that the window was asked to close.
+#[derive(Default)]
+struct CloseCalls(RefCell<usize>);
+
+impl postil_app::chrome::WindowActions for CloseCalls {
+    fn start_move(&self, _: &mut gpui::Window) {}
+    fn start_resize(&self, _: &mut gpui::Window, _: gpui::ResizeEdge) {}
+    fn minimize(&self, _: &mut gpui::Window) {}
+    fn toggle_maximize(&self, _: &mut gpui::Window) {}
+    fn close(&self, _: &mut gpui::Window) {
+        *self.0.borrow_mut() += 1;
+    }
+}
+
+#[gpui::test]
+fn closing_from_the_topbar_sends_the_edit_still_pending(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let (hub, cx) =
+        cx.add_window_view(|window, cx| Hub::open(Paths::under_home(home.path()), window, cx));
+    let closes = Rc::new(CloseCalls::default());
+    hub.update(cx, |hub, cx| hub.set_window_actions(closes.clone(), cx));
+    let recorder = Rc::new(Recorder::default());
+    hub.update_in(cx, |hub, window, cx| {
+        hub.add_card(CardState::with_sink("doc", "Doc", recorder.clone()), cx);
+        hub.apply(document_card(true), window, cx);
+    });
+    cx.run_until_parked();
+    recorder.0.borrow_mut().clear();
+    let editor = hub.read_with(cx, |hub, _| hub.cards[0].widgets.documents[&0].clone());
+    cx.focus(&editor);
+    cx.simulate_keystrokes("h i");
+    assert!(recorder.0.borrow().is_empty(), "the debounce has not fired");
+
+    let width = f32::from(cx.update(|window, _| window.viewport_size().width));
+    cx.simulate_click(point(px(width - 20.0), px(17.0)), Modifiers::none());
+
+    assert_eq!(*recorder.0.borrow(), [Event::TextChanged("hi".to_string())]);
+    assert_eq!(*closes.0.borrow(), 1, "then the window closes");
+}
+
+#[gpui::test]
+fn a_card_shown_at_runtime_receives_resized_compact(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let (hub, cx) =
+        cx.add_window_view(|window, cx| Hub::open(Paths::under_home(home.path()), window, cx));
+    let recorder = Rc::new(Recorder::default());
+    hub.update(cx, |hub, cx| {
+        hub.show_card(CardState::with_sink("late", "Late", recorder.clone()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        std::mem::take(&mut *recorder.0.borrow_mut()),
+        [Event::Resized(SizeClass::Compact)]
+    );
+}

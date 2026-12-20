@@ -20,6 +20,7 @@ pub struct Dialog {
     height: Pixels,
     focus: FocusHandle,
     previous: Option<FocusHandle>,
+    closed: bool,
 }
 
 impl EventEmitter<DialogClosed> for Dialog {}
@@ -47,11 +48,16 @@ impl Dialog {
             height: px(height),
             focus,
             previous,
+            closed: false,
         }
     }
 
     /// Closes the dialog and gives the focus back; the owner drops the entity on the event.
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closed {
+            return;
+        }
+        self.closed = true;
         if let Some(previous) = self.previous.take() {
             // After the press that closed the dialog: gpui focuses the backdrop on mouse down.
             window.defer(cx, move |window, cx| window.focus(&previous, cx));

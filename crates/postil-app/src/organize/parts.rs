@@ -24,18 +24,34 @@ pub fn drag_icon() -> Svg {
     icon(Icon::Grip, DRAG_ICON_SIZE).text_color(theme::text_2())
 }
 
-/// Wraps card content so it ignores the pointer; at half opacity unless `dimmed` is false
-/// (the card being dragged shows at full opacity).
-pub fn inert(content: AnyElement, dimmed: bool) -> AnyElement {
+/// How card content looks and behaves in organize mode.
+#[derive(Debug, Clone, Copy)]
+pub struct Inert {
+    /// Half opacity; the card being dragged shows at full opacity.
+    pub dimmed: bool,
+    /// The content swallows the pointer. It must not during a drag, or the hub would stop
+    /// seeing the pointer whenever it passes over a card.
+    pub blocks_pointer: bool,
+}
+
+/// Wraps card content so it ignores clicks.
+pub fn inert(content: AnyElement, look: Inert) -> AnyElement {
     div()
         .relative()
         .flex_1()
         .min_h(px(0.0))
         .flex()
         .flex_col()
-        .when(dimmed, |wrapper| wrapper.opacity(DIMMED))
+        .when(look.dimmed, |wrapper| wrapper.opacity(DIMMED))
         .child(content)
-        .child(div().absolute().top_0().left_0().size_full().occlude())
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .when(look.blocks_pointer, |cover| cover.occlude()),
+        )
         .into_any_element()
 }
 

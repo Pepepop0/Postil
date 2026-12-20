@@ -5,6 +5,7 @@ use gpui::{
     ParentElement, Render, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
+use super::header::collapse_on_escape;
 use super::hub::Hub;
 use super::organize::on_key_captured;
 use crate::actions::{OpenPalette, OpenSettings};
@@ -49,6 +50,7 @@ impl Render for Hub {
             )
             .on_action(cx.listener(|hub, _: &OpenPalette, window, cx| hub.open_palette(window, cx)))
             .capture_key_down(cx.listener(on_key_captured))
+            .on_key_down(cx.listener(collapse_on_escape))
             .on_mouse_move(cx.listener(|hub, event: &MouseMoveEvent, _, cx| hub.drag_to(event, cx)))
             .on_mouse_up(
                 MouseButton::Left,

@@ -1,5 +1,7 @@
 //! Writing the state files the hub owns: the active extensions and the preferences.
 
+use std::sync::atomic::Ordering;
+
 use gpui::Context;
 
 use super::hub::Hub;
@@ -35,6 +37,7 @@ impl Hub {
 
     pub fn set_notifications(&mut self, on: bool, cx: &mut Context<Self>) {
         self.registry.prefs.notifications = on;
+        self.registry.notifications.store(on, Ordering::Relaxed);
         self.persist_prefs();
         cx.notify();
     }

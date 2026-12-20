@@ -47,6 +47,8 @@ impl Extension {
 
     fn commit_secret(&self, key: &str, value: &str) -> Result<(), String> {
         let (secrets, id) = (&self.ports().secrets, &self.manifest.id);
+        // A pasted token often carries a trailing newline or spaces that break authentication.
+        let value = value.trim();
         if value.is_empty() {
             return secrets.delete(id, key);
         }

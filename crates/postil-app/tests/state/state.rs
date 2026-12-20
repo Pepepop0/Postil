@@ -253,3 +253,81 @@ fn app_toml_keeps_unknown_keys(cx: &mut TestAppContext) {
         "{saved}"
     );
 }
+
+#[gpui::test]
+fn deactivating_the_expanded_card_clears_the_topbar(cx: &mut TestAppContext) {
+    let home = Home::new();
+    home.install_manifest_only("alpha");
+    home.write_config_file("extensions.toml", "active = [\"alpha\"]\n");
+    let (hub, cx) = open(cx, &home);
+    hub.update(cx, |hub, cx| hub.expand_card("alpha", cx));
+    cx.run_until_parked();
+    let path = |hub: &Entity<Hub>, cx: &mut VisualTestContext| {
+        hub.read_with(cx, |hub, cx| hub.topbar.read(cx).path().cloned())
+    };
+    assert!(path(&hub, cx).is_some());
+
+    disable(&hub, cx, "alpha");
+    assert_eq!(path(&hub, cx), None);
+    assert_eq!(
+        hub.read_with(cx, |hub, cx| hub.topbar.read(cx).panel_toggle()),
+        None
+    );
+}
+
+#[gpui::test]
+fn switching_off_a_missing_or_repeated_row_removes_it(cx: &mut TestAppContext) {
+    let home = Home::new();
+    home.install_manifest_only("alpha");
+    home.write_config_file(
+        "extensions.toml",
+        "active = [\"ghost\", \"alpha\", \"alpha\"]\n",
+    );
+    let (hub, cx) = open(cx, &home);
+    let rows = |hub: &Entity<Hub>, cx: &mut VisualTestContext| {
+        hub.read_with(cx, |hub, _| postil_app::settings::extension_rows(hub))
+    };
+    let ghost = |rows: &[postil_app::settings::ExtRow]| {
+        rows.iter()
+            .filter(|r| r.id == "ghost")
+            .map(|r| r.active)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ghost(&rows(&hub, cx)), [true]);
+    let repeated: Vec<bool> = rows(&hub, cx)
+        .iter()
+        .filter(|r| r.id == "alpha" && !r.installed)
+        .map(|r| r.active)
+        .collect();
+    assert_eq!(repeated, [true], "the repeated row follows the real state");
+
+    disable(&hub, cx, "ghost");
+    disable(&hub, cx, "alpha");
+    let after = rows(&hub, cx);
+    assert!(ghost(&after).is_empty());
+    assert!(after.iter().all(|r| r.installed), "no leftover rows");
+    let saved = home.read_config_file("extensions.toml").unwrap();
+    assert!(
+        !saved.contains("ghost") && !saved.contains("alpha"),
+        "{saved}"
+    );
+}
+
+#[gpui::test]
+fn the_notifications_preference_is_loaded_and_follows_the_switch(cx: &mut TestAppContext) {
+    use std::sync::atomic::Ordering;
+
+    let home = Home::new();
+    home.write_config_file("app.toml", "notifications = false\n");
+    let (hub, cx) = open(cx, &home);
+    let flag = hub.read_with(cx, |hub, _| hub.registry.notifications.clone());
+    assert!(
+        !flag.load(Ordering::Relaxed),
+        "read from app.toml at startup"
+    );
+
+    hub.update(cx, |hub, cx| hub.set_notifications(true, cx));
+    assert!(flag.load(Ordering::Relaxed));
+    hub.update(cx, |hub, cx| hub.set_notifications(false, cx));
+    assert!(!flag.load(Ordering::Relaxed));
+}

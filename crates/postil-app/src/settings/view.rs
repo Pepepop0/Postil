@@ -50,10 +50,10 @@ impl SettingsView {
                 .with_placeholder("Buscar configurações")
                 .with_height(SEARCH_HEIGHT)
         });
-        cx.subscribe(&search, |view, _, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Changed(text) = event {
-                view.set_query(text, cx);
-            }
+        cx.subscribe(&search, |view, _, event: &TextFieldEvent, cx| match event {
+            TextFieldEvent::Changed(text) => view.set_query(text, cx),
+            TextFieldEvent::Cancelled => cx.emit(SettingsEvent::Close),
+            _ => {}
         })
         .detach();
         let general = cx.new(|cx| GeneralPage::new(hub.clone(), init, cx));

@@ -1,9 +1,13 @@
 //! Loads paths, the host and the state files; starts one worker per active extension.
 
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
 use async_channel::Receiver;
 use postil_host::{Host, Limits, Ports, Update};
 
 use super::card::CardState;
+use super::notifier::PreferenceNotifier;
 use super::registry::{Registry, discover};
 use crate::grid::{Grid, Layout, Placement, load_layout};
 use crate::paths::Paths;
@@ -40,8 +44,10 @@ impl Startup {
     }
 }
 
-pub fn start(paths: Paths, ports: Ports) -> Startup {
+pub fn start(paths: Paths, mut ports: Ports) -> Startup {
     let mut startup = Startup::empty();
+    let flag = startup.registry.notifications.clone();
+    ports.notifier = Arc::new(PreferenceNotifier::new(ports.notifier, flag));
     if let Err(message) = load(&mut startup, paths, ports) {
         startup.notices.push(message);
     }
@@ -81,6 +87,8 @@ fn load_state(startup: &mut Startup, paths: &Paths, layout: &Layout) {
         &mut startup.notices,
         &mut registry.warnings,
     );
+    let enabled = registry.prefs.notifications;
+    registry.notifications.store(enabled, Ordering::Relaxed);
 }
 
 /// The value of a state file; a warning goes to Settings, an unreadable file to the canvas.

@@ -2,7 +2,7 @@
 //! remembering its slot, and the choice is saved.
 
 use gpui::Context;
-use postil_host::LoadResult;
+use postil_host::{LoadResult, SizeClass};
 
 use super::card::CardState;
 use super::hub::Hub;
@@ -71,8 +71,9 @@ impl Hub {
 
     /// Gives the card its slot: the one it had when it was deactivated if free, else the first
     /// free spot with the size it had, else the first free spot with the default size.
-    fn show_card(&mut self, mut card: CardState, cx: &mut Context<Self>) {
+    pub fn show_card(&mut self, mut card: CardState, cx: &mut Context<Self>) {
         card.focus = Some(cx.focus_handle());
+        card.send_size(SizeClass::Compact);
         let id = card.id.clone();
         let stored = self.registry.hidden.iter().position(|slot| slot.id == id);
         let stored = stored.map(|ix| self.registry.hidden.remove(ix));
@@ -90,6 +91,8 @@ impl Hub {
 
     fn deactivate(&mut self, id: &str, cx: &mut Context<Self>) {
         self.registry.active.retain(|active| active != id);
+        self.registry.missing.retain(|missing| missing != id);
+        self.registry.duplicated.retain(|repeated| repeated != id);
         self.persist_active();
         if let Some(entry) = self.registry.entry_mut(id) {
             entry.extension = None;
@@ -99,6 +102,7 @@ impl Hub {
         if let Some(ix) = self.cards.iter().position(|card| card.id == id) {
             self.hide_card(ix, cx);
         }
+        self.refresh_chrome(cx);
         cx.notify();
     }
 

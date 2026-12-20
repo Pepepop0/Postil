@@ -110,11 +110,21 @@ impl Hub {
         });
     }
 
-    pub(super) fn listen_to_topbar(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn listen_to_topbar(&mut self, window: &Window, cx: &mut Context<Self>) {
         let topbar = self.topbar.clone();
-        cx.subscribe(&topbar, |hub, _, event: &TopbarEvent, cx| match event {
-            TopbarEvent::TogglePanel => hub.toggle_expanded_sidebar(cx),
-        })
+        cx.subscribe_in(
+            &topbar,
+            window,
+            |hub, _, event: &TopbarEvent, window, cx| match event {
+                TopbarEvent::TogglePanel => hub.toggle_expanded_sidebar(cx),
+                // The platform close skips `on_should_close`, so the edits still held by the
+                // editors are sent first.
+                TopbarEvent::Close => {
+                    hub.flush_documents(cx);
+                    hub.window_actions().close(window);
+                }
+            },
+        )
         .detach();
     }
 

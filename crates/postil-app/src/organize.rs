@@ -7,6 +7,7 @@ mod pill;
 
 pub use guides::grid_guides;
 pub use parts::{
-    drag_icon, inert, previous_size_outline, resize_handle, size_hint, size_label, target_cells,
+    Inert, drag_icon, inert, previous_size_outline, resize_handle, size_hint, size_label,
+    target_cells,
 };
 pub use pill::pill;
