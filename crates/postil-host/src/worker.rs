@@ -6,13 +6,19 @@ use std::time::Duration;
 
 use async_channel::Sender as UpdateSender;
 
-use crate::bindings::{Card, Event};
-use crate::runtime::{CallError, Extension, Instance};
+use crate::bindings::{Card, Event, SettingsSpec};
+use crate::instance::Instance;
+use crate::runtime::{CallError, Extension};
 
 pub enum Command {
     Event(Event),
     /// Re-instantiates the component (the recovery path after a trap) and sends `init` again.
     Reload,
+    /// Fetches the settings page; the answer goes to the sender, never to the card channel.
+    Settings(UpdateSender<Result<SettingsSpec, String>>),
+    /// `config.toml` changed: re-read it, refresh the HTTP policy and files root of the
+    /// running instance without reloading it, and send `settings-changed`.
+    ConfigChanged,
 }
 
 /// Result of a call, delivered to whoever renders the card.
@@ -82,6 +88,8 @@ impl Runner {
             match next {
                 Ok(Command::Event(event)) => self.dispatch(event, &mut refresh),
                 Ok(Command::Reload) => self.reload(&mut refresh),
+                Ok(Command::Settings(answer)) => self.settings(&answer),
+                Ok(Command::ConfigChanged) => self.config_changed(&mut refresh),
                 Err(RecvTimeoutError::Timeout) => self.dispatch(Event::Refresh, &mut refresh),
                 Err(RecvTimeoutError::Disconnected) => return,
             }
@@ -90,6 +98,9 @@ impl Runner {
 
     fn reload(&mut self, refresh: &mut Option<Duration>) {
         self.instance = None;
+        if let Err(message) = self.extension.reload_config() {
+            return self.publish(Err(message));
+        }
         match self.extension.instantiate() {
             Ok(instance) => {
                 self.instance = Some(instance);
@@ -97,6 +108,29 @@ impl Runner {
             }
             Err(message) => self.publish(Err(message)),
         }
+    }
+
+    fn settings(&mut self, answer: &UpdateSender<Result<SettingsSpec, String>>) {
+        let result = match self.instance.as_mut() {
+            Some(instance) => instance.settings(),
+            None => Err(CallError::Failed("extension stopped; reload it".to_owned())),
+        };
+        if matches!(result, Err(CallError::Trap(_))) {
+            self.instance = None;
+        }
+        // The receiver is gone when the dialog closed before the answer arrived.
+        let _ = answer.send_blocking(result.map_err(|e| e.message().to_owned()));
+    }
+
+    fn config_changed(&mut self, refresh: &mut Option<Duration>) {
+        if let Err(message) = self.extension.reload_config() {
+            return self.publish(Err(message));
+        }
+        if let Some(instance) = self.instance.as_mut() {
+            instance.apply_config(self.extension.resolved());
+        }
+        let fields = self.extension.config.clone();
+        self.dispatch(Event::SettingsChanged(fields), refresh);
     }
 
     /// Runs one event. A card's `refresh-secs` replaces the refresh period for the next wait.

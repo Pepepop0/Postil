@@ -9,7 +9,8 @@ use crate::labels::{DueKind, date_label, due_kind};
 use crate::palette::{self, COLORS};
 use crate::task::{REPEATS, Task};
 
-pub fn card(app: &App, detail: &Detail) -> Card {
+/// The task fields, without the warning and error lines.
+pub fn content(app: &App, detail: &Detail) -> Vec<Component> {
     let mut body = vec![input(
         ids::INPUT_TITLE,
         &detail.title,
@@ -19,6 +20,11 @@ pub fn card(app: &App, detail: &Detail) -> Card {
     if let Some(task) = app.store.get(&detail.id) {
         body.extend(fields(app, detail, task));
     }
+    body
+}
+
+pub fn card(app: &App, detail: &Detail) -> Card {
+    let mut body = content(app, detail);
     body.extend(messages(app));
     Card {
         title: TITLE.to_owned(),
@@ -32,6 +38,8 @@ pub fn card(app: &App, detail: &Detail) -> Card {
         ],
         refresh_secs: Some(REFRESH_SECS),
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }
 

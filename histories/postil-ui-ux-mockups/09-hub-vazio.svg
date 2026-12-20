@@ -57,7 +57,7 @@
     <text x="799.5" y="497.78" class="s10_5 w6" fill="#1B1008" text-anchor="middle">Ctrl ,</text>
     <text x="558.07" y="548.32" class="s12" fill="#7C7C87">ou pressione</text>
     <rect x="639.75" y="535.5" width="38" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-    <text x="658.75" y="547.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">Ctrl K</text>
+    <text x="658.75" y="547.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">Ctrl Shift P</text>
     <text x="684.25" y="548.32" class="s12" fill="#7C7C87">ou</text>
     <rect x="705.04" y="535.5" width="13" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
     <text x="711.54" y="547.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">/</text>

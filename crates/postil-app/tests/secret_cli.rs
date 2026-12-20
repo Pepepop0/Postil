@@ -17,6 +17,12 @@ impl SecretStore for Recorder {
             .push((extension.into(), name.into(), value.into()));
         Ok(())
     }
+    fn delete(&self, _: &str, _: &str) -> Result<(), String> {
+        Err("unused".into())
+    }
+    fn exists(&self, _: &str, _: &str) -> Result<bool, String> {
+        Err("unused".into())
+    }
 }
 
 fn target(name: &str) -> SecretTarget<'_> {

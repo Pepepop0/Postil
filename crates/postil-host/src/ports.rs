@@ -37,6 +37,10 @@ pub trait Notifier: Send + Sync {
 pub trait SecretStore: Send + Sync {
     fn get(&self, extension: &str, name: &str) -> Result<String, String>;
     fn set(&self, extension: &str, name: &str, value: &str) -> Result<(), String>;
+    /// Removes the secret; a secret that is already absent is not an error.
+    fn delete(&self, extension: &str, name: &str) -> Result<(), String>;
+    /// Whether a secret is stored. `Err` means the store itself cannot be reached.
+    fn exists(&self, extension: &str, name: &str) -> Result<bool, String>;
 }
 
 pub trait UrlOpener: Send + Sync {
@@ -156,6 +160,21 @@ impl SecretStore for KeyringSecrets {
         Self::entry(extension, name)?
             .set_password(value)
             .map_err(|e| format!("keyring: cannot store secret '{name}': {e}"))
+    }
+
+    fn delete(&self, extension: &str, name: &str) -> Result<(), String> {
+        match Self::entry(extension, name)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(format!("keyring: cannot delete secret '{name}': {e}")),
+        }
+    }
+
+    fn exists(&self, extension: &str, name: &str) -> Result<bool, String> {
+        match Self::entry(extension, name)?.get_password() {
+            Ok(_) => Ok(true),
+            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(e) => Err(format!("keyring: cannot read secret '{name}': {e}")),
+        }
     }
 }
 

@@ -22,6 +22,14 @@ pub fn config_value<'a>(config: &'a [Field], key: &str) -> Option<&'a str> {
         .map(|field| field.value.as_str())
 }
 
+/// A settings page with no sections, for extensions that have nothing to configure yet.
+pub fn empty_settings() -> SettingsSpec {
+    SettingsSpec {
+        status: None,
+        sections: Vec::new(),
+    }
+}
+
 /// A card holding a single text component.
 pub fn text_card(title: &str, text: impl Into<String>) -> Card {
     Card {
@@ -31,6 +39,8 @@ pub fn text_card(title: &str, text: impl Into<String>) -> Card {
         shortcuts: Vec::new(),
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }
 

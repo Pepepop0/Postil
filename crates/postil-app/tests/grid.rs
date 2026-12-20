@@ -226,6 +226,7 @@ fn a_full_grid_leaves_new_cards_unplaced() {
             y: 0,
             w: COLUMNS,
             h: MAX_ROWS,
+            hidden: false,
         }],
     };
 

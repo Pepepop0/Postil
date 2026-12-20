@@ -91,7 +91,7 @@ impl App {
     }
 
     /// Everything that must reach the disk before the open note is left or changed.
-    fn leave_open(&mut self) -> Result<(), String> {
+    pub(crate) fn leave_open(&mut self) -> Result<(), String> {
         self.flush()?;
         self.flush_title()
     }

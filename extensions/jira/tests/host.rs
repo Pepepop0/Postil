@@ -54,11 +54,19 @@ struct FakeSecrets;
 
 impl SecretStore for FakeSecrets {
     fn get(&self, _extension: &str, _name: &str) -> Result<String, String> {
-        Ok("demo@example.net:tok3n".to_owned())
+        Ok("tok3n".to_owned())
     }
 
     fn set(&self, _extension: &str, _name: &str, _value: &str) -> Result<(), String> {
         Ok(())
+    }
+
+    fn delete(&self, _extension: &str, _name: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn exists(&self, _extension: &str, _name: &str) -> Result<bool, String> {
+        Ok(true)
     }
 }
 
@@ -114,7 +122,7 @@ fn item_ids(card: &Card) -> Vec<String> {
 #[test]
 fn card_renders_from_synthetic_responses_through_the_wasm_host() {
     let dir = tempfile::tempdir().unwrap();
-    let config = "base_url = \"https://demo.example.net\"\nboard = 7\ndaily_hours = 7.5\n\n[filters]\n\"Meus bugs\" = \"type = Bug\"\n";
+    let config = "base_url = \"https://demo.example.net\"\nemail = \"demo@example.net\"\nboard = 7\ndaily_hours = 7.5\n\n[filters]\n\"Meus bugs\" = \"type = Bug\"\n";
     install_extension(&dir.path().join("extensions"), "jira", config);
     let transport = Arc::new(FakeJira::default());
     let mut instance = session(dir.path(), transport.clone());
@@ -145,8 +153,8 @@ fn card_renders_from_synthetic_responses_through_the_wasm_host() {
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("authorization"));
     let (_, value) = auth.expect("authorization header injected by the host");
-    assert!(value.starts_with("Basic "));
-    assert!(!value.contains("tok3n"));
+    // base64("demo@example.net:tok3n"): the email comes from the config, the token from the keyring.
+    assert_eq!(value, "Basic ZGVtb0BleGFtcGxlLm5ldDp0b2szbg==");
     assert!(
         requests
             .iter()

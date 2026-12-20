@@ -2,8 +2,9 @@
 
 use serde::Deserialize;
 
-pub const SDK_VERSION: u32 = 3;
+pub const SDK_VERSION: u32 = 4;
 pub const MIN_REFRESH_SECS: u64 = 30;
+pub const DEFAULT_ICON: &str = "puzzle";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,6 +47,9 @@ pub struct HttpRule {
     pub host_config: Option<String>,
     pub auth: Option<AuthScheme>,
     pub secret: Option<String>,
+    /// With `auth = "basic"`: config key holding the user name; the secret is then only the
+    /// password. Without it the secret holds `user:password`.
+    pub user_config: Option<String>,
     /// Paths `http-post` may reach on this host; `*` matches one segment. Empty: no writes.
     #[serde(default)]
     pub write_paths: Vec<String>,
@@ -63,6 +67,11 @@ pub struct FilesRule {
 pub struct Manifest {
     pub id: String,
     pub title: String,
+    pub description: String,
+    pub version: String,
+    /// Name in the built-in icon set; the host only stores it.
+    #[serde(default = "default_icon")]
+    pub icon: String,
     pub sdk: u32,
     pub refresh_secs: Option<u64>,
     #[serde(default)]
@@ -72,8 +81,13 @@ pub struct Manifest {
     pub files: Option<FilesRule>,
 }
 
+fn default_icon() -> String {
+    DEFAULT_ICON.to_owned()
+}
+
 impl Manifest {
     pub fn parse(text: &str) -> Result<Self, String> {
+        check_sdk(text)?;
         let manifest: Self = toml::from_str(text).map_err(|e| format!("invalid manifest: {e}"))?;
         manifest.validate()?;
         Ok(manifest)
@@ -84,11 +98,11 @@ impl Manifest {
     }
 
     fn validate(&self) -> Result<(), String> {
-        if self.sdk != SDK_VERSION {
-            return Err(format!(
-                "unsupported sdk {} (host speaks {SDK_VERSION})",
-                self.sdk
-            ));
+        if self.description.trim().is_empty() {
+            return Err("description must not be empty".to_owned());
+        }
+        if self.version.trim().is_empty() {
+            return Err("version must not be empty".to_owned());
         }
         let valid_id = !self.id.is_empty()
             && self
@@ -114,8 +128,28 @@ impl Manifest {
     }
 }
 
+/// Rejects another sdk before the rest is parsed: an old manifest lacks the new fields and
+/// would otherwise fail with an unrelated message.
+fn check_sdk(text: &str) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Probe {
+        sdk: u32,
+    }
+    let probe: Probe = toml::from_str(text).map_err(|e| format!("invalid manifest: {e}"))?;
+    if probe.sdk != SDK_VERSION {
+        return Err(format!(
+            "unsupported sdk {} (host speaks {SDK_VERSION})",
+            probe.sdk
+        ));
+    }
+    Ok(())
+}
+
 impl HttpRule {
     fn validate(&self) -> Result<(), String> {
+        if self.user_config.is_some() && self.auth != Some(AuthScheme::Basic) {
+            return Err("user_config only goes with auth = \"basic\"".to_owned());
+        }
         if self.host.is_some() == self.host_config.is_some() {
             return Err("an [[http]] rule needs exactly one of host or host_config".to_owned());
         }
@@ -135,19 +169,19 @@ impl HttpRule {
 mod tests {
     use super::*;
 
+    const META: &str = "description = \"d\"\nversion = \"1.0.0\"\n";
+
+    fn manifest(body: &str) -> String {
+        format!("id = \"a\"\ntitle = \"A\"\n{META}sdk = 4\n{body}")
+    }
+
     #[test]
     fn parses_header_auth() {
-        let text = r#"
-            id = "a"
-            title = "A"
-            sdk = 3
-            capabilities = ["http"]
-            [[http]]
-            host = "example.com"
-            auth = "header:PRIVATE-TOKEN"
-            secret = "token"
-        "#;
-        let manifest = Manifest::parse(text).unwrap();
+        let text = manifest(
+            "capabilities = [\"http\"]\n[[http]]\nhost = \"example.com\"\n\
+             auth = \"header:PRIVATE-TOKEN\"\nsecret = \"token\"\n",
+        );
+        let manifest = Manifest::parse(&text).unwrap();
         assert_eq!(
             manifest.http[0].auth,
             Some(AuthScheme::Header("PRIVATE-TOKEN".into()))
@@ -155,16 +189,44 @@ mod tests {
     }
 
     #[test]
-    fn rejects_sdk_2() {
+    fn rejects_old_sdks_with_a_clear_message() {
         let error = Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=2\n").unwrap_err();
-        assert!(error.contains("unsupported sdk 2"), "{error}");
+        assert!(
+            error.contains("unsupported sdk 2 (host speaks 4)"),
+            "{error}"
+        );
     }
 
     #[test]
-    fn accepts_sdk_3_with_notify_and_write_paths() {
-        let text = "id=\"a\"\ntitle=\"A\"\nsdk=3\ncapabilities=[\"http\",\"notify\"]\n\
-                    [[http]]\nhost=\"x.com\"\nwrite_paths=[\"/a/*/b\"]\n";
-        let manifest = Manifest::parse(text).unwrap();
+    fn accepts_sdk_4_with_metadata() {
+        let parsed = Manifest::parse(&manifest("")).unwrap();
+        assert_eq!(
+            (parsed.description.as_str(), parsed.version.as_str()),
+            ("d", "1.0.0")
+        );
+        assert_eq!(parsed.icon, DEFAULT_ICON);
+        let with_icon = Manifest::parse(&manifest("icon = \"clock\"\n")).unwrap();
+        assert_eq!(with_icon.icon, "clock");
+    }
+
+    #[test]
+    fn requires_non_empty_description_and_version() {
+        let no_version = "id=\"a\"\ntitle=\"A\"\ndescription=\"d\"\nsdk=4\n";
+        assert!(Manifest::parse(no_version).is_err());
+        for (d, v) in [("", "1"), ("d", " ")] {
+            let text =
+                format!("id=\"a\"\ntitle=\"A\"\ndescription=\"{d}\"\nversion=\"{v}\"\nsdk=4\n");
+            assert!(Manifest::parse(&text).is_err(), "{d:?} {v:?}");
+        }
+    }
+
+    #[test]
+    fn accepts_notify_and_write_paths() {
+        let text = manifest(
+            "capabilities=[\"http\",\"notify\"]\n[[http]]\nhost=\"x.com\"\n\
+             write_paths=[\"/a/*/b\"]\n",
+        );
+        let manifest = Manifest::parse(&text).unwrap();
         assert!(manifest.has(Capability::Notify));
         assert_eq!(manifest.http[0].write_paths, ["/a/*/b"]);
     }
@@ -172,18 +234,29 @@ mod tests {
     #[test]
     fn rejects_bad_write_paths() {
         for bad in ["a/b", "/a?x=1", "/a#frag"] {
-            let text = format!(
-                "id=\"a\"\ntitle=\"A\"\nsdk=3\ncapabilities=[\"http\"]\n\
-                 [[http]]\nhost=\"x.com\"\nwrite_paths=[\"{bad}\"]\n"
-            );
+            let text = manifest(&format!(
+                "capabilities=[\"http\"]\n[[http]]\nhost=\"x.com\"\nwrite_paths=[\"{bad}\"]\n"
+            ));
             assert!(Manifest::parse(&text).is_err(), "{bad}");
         }
     }
 
     #[test]
     fn rejects_rule_without_capability_and_low_refresh() {
-        let rule = "[[http]]\nhost = \"x.com\"\n";
-        assert!(Manifest::parse(&format!("id=\"a\"\ntitle=\"A\"\nsdk=3\n{rule}")).is_err());
-        assert!(Manifest::parse("id=\"a\"\ntitle=\"A\"\nsdk=3\nrefresh_secs=5").is_err());
+        assert!(Manifest::parse(&manifest("[[http]]\nhost = \"x.com\"\n")).is_err());
+        assert!(Manifest::parse(&manifest("refresh_secs=5")).is_err());
+    }
+
+    #[test]
+    fn user_config_only_goes_with_basic() {
+        let rule = |auth: &str| {
+            manifest(&format!(
+                "capabilities=[\"http\"]\n[[http]]\nhost=\"x.com\"\nauth=\"{auth}\"\n\
+                 secret=\"t\"\nuser_config=\"email\"\n"
+            ))
+        };
+        let parsed = Manifest::parse(&rule("basic")).unwrap();
+        assert_eq!(parsed.http[0].user_config.as_deref(), Some("email"));
+        assert!(Manifest::parse(&rule("bearer")).is_err());
     }
 }

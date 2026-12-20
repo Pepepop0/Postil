@@ -10,7 +10,10 @@ use super::components::BodyCtx;
 use super::link::open_link;
 use super::rowdrag::with_drag;
 use super::sink::MenuRequest;
-use crate::theme;
+use crate::theme::{self, RowLines};
+
+/// Fixed so that a row's height comes from its density, not from its text.
+const ROW_LINE_HEIGHT: f32 = 16.0;
 
 #[derive(Clone, Copy)]
 struct RowPos {
@@ -92,6 +95,10 @@ fn item_row(item: &Item, pos: RowPos, rows: &Rows) -> AnyElement {
     let (fill, hover, ring) = row_colors(item, look.tint);
     let hint = ctx.drop_hint.filter(|hint| hint.target == item.id);
     let onto = hint.is_some_and(|h| h.position == DropPosition::Onto);
+    let lines = match item.subtitle {
+        Some(_) => RowLines::Two,
+        None => RowLines::One,
+    };
     let mut row = div()
         .id((
             SharedString::from(format!("{}/{}", ctx.scope, pos.component)),
@@ -104,8 +111,8 @@ fn item_row(item: &Item, pos: RowPos, rows: &Rows) -> AnyElement {
         .gap_2()
         .pl(px(theme::ITEM_PAD_X + theme::ACCENT_BAR_WIDTH))
         .pr(px(theme::ITEM_PAD_X))
-        .py(px(theme::ITEM_PAD_Y))
-        .rounded(px(theme::RADIUS_CARD))
+        .min_h(px(ctx.density.row_height(lines)))
+        .rounded(px(theme::RADIUS_CONTROL))
         .border_1()
         .border_color(if onto { theme::accent() } else { ring })
         .bg(fill)
@@ -143,7 +150,7 @@ fn checkbox_box(checkbox: &Checkbox, item: &Item, pos: RowPos, ctx: &BodyCtx) ->
         .items_center()
         .justify_center()
         .size(px(theme::CHECKBOX_SIZE))
-        .rounded(px(theme::RADIUS_CHIP))
+        .rounded(px(theme::RADIUS_BADGE))
         .border_1()
         .border_color(color)
         .text_size(px(theme::META_TEXT_SIZE))
@@ -211,6 +218,7 @@ fn content(item: &Item) -> impl IntoElement {
         .min_w(px(0.0))
         .flex()
         .flex_col()
+        .line_height(px(ROW_LINE_HEIGHT))
         .child(title)
         .children(item.subtitle.clone().map(|subtitle| {
             div()
@@ -241,7 +249,7 @@ fn badge(text: String) -> impl IntoElement {
     div()
         .px(px(8.0))
         .py(px(1.0))
-        .rounded(px(theme::RADIUS_CHIP))
+        .rounded(px(theme::RADIUS_BADGE))
         .bg(theme::chip())
         .text_size(px(theme::META_TEXT_SIZE))
         .font_weight(theme::WEIGHT_SEMIBOLD)

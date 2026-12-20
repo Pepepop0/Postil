@@ -38,6 +38,8 @@ pub fn card(app: &App, selected: Option<&str>) -> Card {
         ],
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }
 

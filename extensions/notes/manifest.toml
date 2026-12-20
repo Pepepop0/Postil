@@ -1,6 +1,8 @@
 id = "notes"
 title = "Notas"
-sdk = 3
+description = "Notas em Markdown com pastas, cores e arquivo"
+version = "0.2.0"
+sdk = 4
 refresh_secs = 30
 capabilities = ["files"]
 

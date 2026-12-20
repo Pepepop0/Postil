@@ -195,5 +195,7 @@ pub fn card(detail: &DetailState, ctx: &Ctx) -> Card {
         }],
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }

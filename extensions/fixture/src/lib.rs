@@ -3,7 +3,10 @@
 
 use std::cell::RefCell;
 
-use postil_sdk::{Card, Component, Event, Field, Guest, config_value, export, host, text_card};
+use postil_sdk::{
+    ActionSpec, Card, Choice, Component, Event, Field, Guest, Notice, Section, Setting,
+    SettingKind, SettingsSpec, config_value, export, host, text_card,
+};
 
 thread_local! {
     static CONFIG: RefCell<Vec<Field>> = const { RefCell::new(Vec::new()) };
@@ -19,7 +22,68 @@ fn config(key: &str) -> Result<String, String> {
     })
 }
 
+fn setting(key: &str, label: &str, kind: SettingKind) -> Setting {
+    Setting {
+        key: key.to_owned(),
+        label: label.to_owned(),
+        description: String::new(),
+        kind,
+        default_value: None,
+    }
+}
+
+fn choice(value: &str) -> Choice {
+    Choice {
+        value: value.to_owned(),
+        label: value.to_owned(),
+    }
+}
+
+fn settings_spec() -> SettingsSpec {
+    let action = ActionSpec {
+        id: "ping".to_owned(),
+        label: "Ping".to_owned(),
+    };
+    SettingsSpec {
+        status: None,
+        sections: vec![Section {
+            label: "Fixture".to_owned(),
+            settings: vec![
+                setting(
+                    "base_url",
+                    "Base URL",
+                    SettingKind::Text("https://".to_owned()),
+                ),
+                setting("token", "Token", SettingKind::Secret),
+                setting("flag", "Flag", SettingKind::Toggle),
+                setting(
+                    "mode",
+                    "Mode",
+                    SettingKind::Segmented(vec![choice("fast"), choice("slow")]),
+                ),
+                setting("ping", "Ping", SettingKind::Action(action)),
+            ],
+        }],
+    }
+}
+
+fn settings_action(id: &str) -> Result<Card, String> {
+    if id != "ping" {
+        return Err(format!("unknown settings action {id}"));
+    }
+    let mut card = text_card("fixture", "settings action");
+    card.notice = Some(Notice {
+        text: "pong".to_owned(),
+        action: None,
+    });
+    Ok(card)
+}
+
 fn run_action(id: &str) -> Result<Card, String> {
+    if let Some(key) = id.strip_prefix("http-at:") {
+        let response = host::http_get(&config(key)?, &[])?;
+        return Ok(text_card("http", response.status.to_string()));
+    }
     match id {
         "panic" => panic!("boom"),
         "loop" => loop {
@@ -116,6 +180,10 @@ fn event_name(event: &Event) -> &'static str {
 }
 
 impl Guest for Fixture {
+    fn settings() -> SettingsSpec {
+        settings_spec()
+    }
+
     fn update(event: Event) -> Result<Card, String> {
         match event {
             Event::Init(fields) => {
@@ -124,6 +192,11 @@ impl Guest for Fixture {
             }
             Event::Refresh => Ok(text_card("fixture", "refreshed")),
             Event::Action(id) => run_action(&id),
+            Event::SettingsChanged(fields) => {
+                CONFIG.with(|config| *config.borrow_mut() = fields);
+                Ok(text_card("fixture", "settings changed"))
+            }
+            Event::SettingsAction(id) => settings_action(&id),
             Event::TextChanged(text) => Ok(Card {
                 title: "fixture".to_owned(),
                 body: vec![Component::Text(text)],
@@ -131,6 +204,8 @@ impl Guest for Fixture {
                 shortcuts: Vec::new(),
                 refresh_secs: None,
                 notice: None,
+                side_panel: None,
+                detail: Vec::new(),
             }),
             Event::Submitted(fields) => {
                 Ok(text_card("fixture", format!("{} fields", fields.len())))

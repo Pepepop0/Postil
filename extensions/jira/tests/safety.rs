@@ -161,7 +161,7 @@ fn manifest_declares_only_http_and_storage() {
     let capabilities = manifest["capabilities"].as_array().unwrap();
     let names: Vec<_> = capabilities.iter().filter_map(|c| c.as_str()).collect();
     assert_eq!(names, ["http", "storage"]);
-    assert_eq!(manifest["sdk"].as_integer(), Some(3));
+    assert_eq!(manifest["sdk"].as_integer(), Some(4));
     assert!(manifest.get("files").is_none(), "no [files] table");
 
     let rules = manifest["http"].as_array().unwrap();
@@ -173,6 +173,10 @@ fn manifest_declares_only_http_and_storage() {
     );
     assert_eq!(rule.get("auth").and_then(|v| v.as_str()), Some("basic"));
     assert_eq!(rule.get("secret").and_then(|v| v.as_str()), Some("token"));
+    assert_eq!(
+        rule.get("user_config").and_then(|v| v.as_str()),
+        Some("email")
+    );
     assert!(rule.get("host").is_none());
     let write_paths = rule["write_paths"].as_array().unwrap();
     let write_paths: Vec<_> = write_paths.iter().filter_map(|p| p.as_str()).collect();

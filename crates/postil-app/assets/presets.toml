@@ -1,0 +1,9 @@
+[[preset]]
+id = "dev"
+label = "Perfil Dev"
+extensions = ["notes", "tasks", "jira", "gitlab"]
+
+[[preset]]
+id = "personal"
+label = "Uso pessoal"
+extensions = ["notes", "tasks"]

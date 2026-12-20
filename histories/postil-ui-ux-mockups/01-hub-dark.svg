@@ -343,7 +343,7 @@
     <rect x="1240.31" y="33.5" width="13" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
     <text x="1246.81" y="45.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">/</text>
     <rect x="1259.31" y="33.5" width="38" height="17" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.08)"/>
-    <text x="1278.31" y="45.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">Ctrl K</text>
+    <text x="1278.31" y="45.78" class="s10_5 w5" fill="#7C7C87" text-anchor="middle">Ctrl Shift P</text>
   </g>
   <g id="toast">
     <rect x="1075.5" y="841.5" width="346" height="39" rx="10" fill="#1B1B20" stroke="rgba(255,255,255,0.14)"/>

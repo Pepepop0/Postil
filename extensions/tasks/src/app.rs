@@ -4,7 +4,7 @@ mod detail;
 mod list;
 mod ops;
 
-use postil_sdk::{Card, Event, Field, Notice};
+use postil_sdk::{Card, Event, Field, Notice, SizeClass};
 
 use crate::card;
 use crate::date::Local;
@@ -73,6 +73,8 @@ pub struct App {
     pub(crate) warnings: Vec<String>,
     pub(crate) error: Option<String>,
     loaded: bool,
+    /// Whether the card fills the canvas: the list and the open task show side by side.
+    pub(crate) expanded: bool,
 }
 
 impl App {
@@ -90,12 +92,19 @@ impl App {
             warnings: Vec::new(),
             error: None,
             loaded: false,
+            expanded: false,
         }
     }
 
     pub fn update(&mut self, event: Event) -> Result<Card, String> {
         if let Event::Init(fields) = &event {
             self.configure(fields);
+        }
+        if let Event::SettingsChanged(fields) = &event {
+            self.settings = self.settings.changed(fields);
+        }
+        if let Event::Resized(size) = &event {
+            self.expanded = *size == SizeClass::Expanded;
         }
         self.local = Local {
             now: (self.ports.clock)(),
@@ -137,7 +146,7 @@ impl App {
 
     fn handle(&mut self, event: Event) -> Result<(), String> {
         match event {
-            Event::Init(_) | Event::Refresh => self.check_reminders(),
+            Event::Init(_) | Event::Refresh | Event::SettingsChanged(_) => self.check_reminders(),
             Event::Action(id) => self.on_action(&id),
             Event::TextChanged(text) => self.on_description(&text),
             Event::InputChanged(field) => self.on_input_changed(&field.name, field.value),
@@ -145,7 +154,13 @@ impl App {
             Event::ItemClicked(id) => self.open(&id),
             Event::ItemToggled(id) => self.toggle(&id),
             Event::ItemMenu(field) => self.apply(&field.name, &field.value),
-            Event::Submitted(_) | Event::Dropped(_) | Event::AssetPasted(_) => Ok(()),
+            Event::Submitted(_)
+            | Event::Dropped(_)
+            | Event::AssetPasted(_)
+            | Event::SettingsAction(_)
+            | Event::Resized(_)
+            | Event::NodeClicked(_)
+            | Event::NodeToggled(_) => Ok(()),
         }
     }
 
@@ -166,24 +181,39 @@ impl App {
         if id == crate::ids::UNDO {
             return self.undo();
         }
-        match self.screen {
-            Screen::List => self.list_action(id),
-            Screen::Detail(_) => self.detail_action(id),
+        if self.list_owns(id) {
+            self.list_action(id)
+        } else {
+            self.detail_action(id)
         }
     }
 
     fn on_input_changed(&mut self, name: &str, value: String) -> Result<(), String> {
-        match self.screen {
-            Screen::List => self.list_input_changed(name, value),
-            Screen::Detail(_) => self.detail_input_changed(name, value),
+        if self.list_owns(name) {
+            self.list_input_changed(name, value)
+        } else {
+            self.detail_input_changed(name, value)
         }
     }
 
     fn on_input_submitted(&mut self, name: &str, value: &str) -> Result<(), String> {
-        match self.screen {
-            Screen::List => self.list_input_submitted(name, value),
-            Screen::Detail(_) => self.detail_input_submitted(name, value),
+        if self.list_owns(name) {
+            self.list_input_submitted(name, value)
+        } else {
+            self.detail_input_submitted(name, value)
         }
+    }
+
+    /// Whether the list handles the id: always on the list screen, and in an expanded card
+    /// (list and detail both visible) for the ids that only the list draws.
+    fn list_owns(&self, id: &str) -> bool {
+        if matches!(self.screen, Screen::List) {
+            return true;
+        }
+        self.expanded
+            && (id == crate::ids::INPUT_CAPTURE
+                || id == crate::ids::FOCUS_CAPTURE
+                || id.starts_with(crate::ids::VIEW_PREFIX))
     }
 
     /// Saves the list; on failure the change stays in memory and the error is shown.

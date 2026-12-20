@@ -1,5 +1,6 @@
 //! Component rendering: markdown, lists, forms and the text editor.
 
+mod bars;
 mod button;
 mod chips;
 mod components;
@@ -15,8 +16,9 @@ mod rowdrag;
 mod shortcuts;
 mod sink;
 
+pub use bars::bar_fractions;
 pub use button::button;
-pub use components::{BodyCtx, Widgets, render_components, render_toolbar};
+pub use components::{BodyCtx, Widgets, render_components, render_components_from, render_toolbar};
 pub use editor::{
     DEBOUNCE, EditorEvent, EditorInit, EditorLook, EditorMode, TextBuffer, TextEditor,
 };

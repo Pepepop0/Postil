@@ -36,6 +36,8 @@ pub fn card(app: &App) -> Card {
         ],
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }
 
@@ -69,6 +71,23 @@ fn chip(id: &str, label: &str, count: usize, active: bool) -> Button {
 
 fn chips(app: &App) -> Vec<Button> {
     let counts = app.store.counts();
+    let mut chips = if app.expanded {
+        Vec::new()
+    } else {
+        folder_chips(app)
+    };
+    chips.push(chip(ids::CHIP_ARCHIVE, "Arquivo", counts.archived, false));
+    chips.push(Button {
+        drop_target: false,
+        ..button(ids::FOLDER_NEW, "+ Pasta")
+    });
+    chips.extend(color_chips(app, &counts.colors));
+    chips
+}
+
+/// The folder filters; the side panel replaces them in an expanded card.
+fn folder_chips(app: &App) -> Vec<Button> {
+    let counts = app.store.counts();
     let filter = &app.ui.filter;
     let mut chips = vec![
         chip(ids::CHIP_ALL, "Todas", counts.all, *filter == Filter::All),
@@ -84,12 +103,6 @@ fn chips(app: &App) -> Vec<Button> {
         let active = *filter == Filter::Folder(folder.id.clone());
         chips.push(chip(&id, &folder.name, *count, active));
     }
-    chips.push(chip(ids::CHIP_ARCHIVE, "Arquivo", counts.archived, false));
-    chips.push(Button {
-        drop_target: false,
-        ..button(ids::FOLDER_NEW, "+ Pasta")
-    });
-    chips.extend(color_chips(app, &counts.colors));
     chips
 }
 
@@ -130,7 +143,7 @@ fn form(app: &App) -> Option<Component> {
     })
 }
 
-fn toolbar(app: &App) -> Vec<Button> {
+pub(crate) fn toolbar(app: &App) -> Vec<Button> {
     vec![
         button(ids::NEW, "Nova nota"),
         button(ids::SORT, &format!("Ordem: {}", app.store.sort.label())),

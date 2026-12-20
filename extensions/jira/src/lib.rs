@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use postil_sdk::{Card, Event, Guest, export};
+use postil_sdk::{Card, Event, Guest, SettingsSpec, export};
 
 pub mod adf;
 mod app;
@@ -22,6 +22,7 @@ pub mod client;
 mod detail_view;
 pub mod duration;
 pub mod endpoints;
+mod expanded;
 mod form;
 mod form_view;
 mod hours;
@@ -33,6 +34,7 @@ mod list_load;
 mod list_view;
 mod model;
 pub mod settings;
+mod settings_spec;
 mod state;
 mod storage;
 pub mod time;
@@ -56,19 +58,27 @@ fn unix_now() -> u64 {
 
 struct Jira;
 
+fn with_app<T>(run: impl FnOnce(&mut App) -> T) -> T {
+    APP.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let app = slot.get_or_insert_with(|| {
+            App::new(
+                Box::new(HostHttp),
+                Box::new(HostStorage),
+                Box::new(unix_now),
+            )
+        });
+        run(app)
+    })
+}
+
 impl Guest for Jira {
+    fn settings() -> SettingsSpec {
+        with_app(|app| app.settings_spec())
+    }
+
     fn update(event: Event) -> Result<Card, String> {
-        APP.with(|slot| {
-            let mut slot = slot.borrow_mut();
-            let app = slot.get_or_insert_with(|| {
-                App::new(
-                    Box::new(HostHttp),
-                    Box::new(HostStorage),
-                    Box::new(unix_now),
-                )
-            });
-            app.update(event)
-        })
+        with_app(|app| app.update(event))
     }
 }
 

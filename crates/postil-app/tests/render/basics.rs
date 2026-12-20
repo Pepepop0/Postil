@@ -127,16 +127,3 @@ fn only_http_and_https_links_are_openable() {
         assert!(openable(bad).is_none(), "{bad}");
     }
 }
-
-#[test]
-fn card_accent_is_stable_and_spreads_over_the_palette() {
-    use std::collections::HashSet;
-
-    use postil_app::theme::card_accent;
-
-    assert_eq!(card_accent("alpha-card"), card_accent("alpha-card"));
-    let colors: HashSet<String> = (0..64)
-        .map(|i| format!("{:?}", card_accent(&format!("ext-{i}"))))
-        .collect();
-    assert!(colors.len() >= 6, "only {} distinct accents", colors.len());
-}

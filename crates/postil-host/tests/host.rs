@@ -19,7 +19,7 @@ fn loads_valid_and_skips_invalid_extensions() {
     let mismatch = install_extension_as(&root, "fixture", "wrong-folder", "");
     fs::write(
         mismatch.join("manifest.toml"),
-        "id = \"other\"\ntitle = \"x\"\nsdk = 3\n",
+        "id = \"other\"\ntitle = \"x\"\ndescription = \"d\"\nversion = \"1\"\nsdk = 4\n",
     )
     .unwrap();
     let bad_sdk = install_extension_as(&root, "fixture", "bad-sdk", "");

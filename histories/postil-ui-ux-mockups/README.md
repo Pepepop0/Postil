@@ -1,6 +1,6 @@
 # Postil — mockups de UI/UX
 
-Exploração visual, sem código. Doze telas em SVG (1440×900), tema escuro sólido, desenhadas só com o que o GPUI faz sem esforço: retângulos arredondados, bordas de 1px, preenchimentos sólidos, texto e ícones de linha.
+Exploração visual, sem código. Catorze telas em SVG (1440×900), tema escuro sólido, desenhadas só com o que o GPUI faz sem esforço: retângulos arredondados, bordas de 1px, preenchimentos sólidos, texto e ícones de linha.
 
 | Arquivo | Tela |
 |---|---|
@@ -9,13 +9,15 @@ Exploração visual, sem código. Doze telas em SVG (1440×900), tema escuro só
 | `04-tarefas.svg` | Tarefas expandido: quick-add com prévia, grupos, painel de detalhe e toast "Desfazer" |
 | `05-jira.svg` | Jira expandido: filtros, lista, detalhe da issue, timer e formulário "Apontar horas" |
 | `06-timesheet.svg` | Jira · Horas: semana com barras por dia contra a meta, total por issue e apontamentos do dia |
-| `07-command-palette.svg` | Paleta de comandos (Ctrl+K ou `/`) sobre o hub |
+| `07-command-palette.svg` | Paleta de comandos (Ctrl+Shift+P ou `/`) sobre o hub |
 | `08-onboarding.svg` | Primeira execução com presets e painel de extensões, sobre papel de parede; sem logo e sem perfil |
 | `09-hub-vazio.svg` | Produto recém-aberto: canvas vazio com o guia de início |
 | `10-configuracoes-extensoes.svg` | Configurações › Extensões: uma linha por extensão com status e interruptor |
 | `11-notas-com-painel-lateral.svg` | Notas com o painel lateral esquerdo da extensão (árvore de pastas, contagens, pontos de status) |
 | `12-configuracoes-extensao-jira.svg` | Configurações › Jira: Conta, Horas e Filtros |
 | `13-configuracoes-geral.svg` | Configurações › Geral: Interface, Canvas e Notificações |
+| `14-organizar.svg` | Hub com "Organizar canvas" ligado: guias da grade, um card sendo arrastado e outro redimensionado, pílula "Concluir" |
+| `14b-organizar-vazio-slot.svg` | Mesmo modo, com o card de Horas removido: o espaço liberado é só grade, com uma célula sob o cursor |
 
 O `02` (variante glass) foi removido; a numeração ficou com o buraco de propósito.
 
@@ -28,7 +30,7 @@ Fontes: `Inter` e `JetBrains Mono`. Nenhuma das duas está instalada nesta máqu
 - **Linha de topo como no Tern.** Não é uma faixa: mesmo fundo do canvas, sem borda. O canto esquerdo fica vazio; a única coisa que aparece ali é o botão de mostrar/ocultar painel, e só quando a extensão ativa tem painel lateral. O meio é área de arrastar e mostra o caminho (`Hub › Notas`) só com um card expandido. À direita, ícones finos e compactos: pesquisar, configurações, sino (bolinha de não lidas) e os controles da janela.
 - **Sem perfil de usuário por enquanto.** Nenhum avatar, nome ou logo no canto superior esquerdo, em nenhuma tela. Perfil fica para o futuro.
 - **Onboarding sem logo nem perfil.** O `08` não mostra marca no canto nem nada de usuário, e perdeu a faixa "Aparência" (não há mais variante para escolher).
-- **Sem workspaces, sem "+ Card", sem busca central.** `/` ou Ctrl+K abre a paleta; a dica aparece no tooltip (`01`).
+- **Sem workspaces, sem "+ Card", sem busca central.** `/` ou Ctrl+Shift+P abre a paleta; a dica aparece no tooltip (`01`).
 - **Cards só entram por Configurações › Extensões.** Ativar a extensão coloca o card no canvas; o hub nasce vazio (`09`).
 - **Painel lateral só por extensão.** Recolhível, com cabeçalho, árvore/lista, contagens e pontos de status (`11`).
 - **Configurações é um diálogo no estilo do Tern.** Modal centralizado sobre o app escurecido, navegação à esquerda e página à direita (`10`, `12`, `13`).
@@ -108,6 +110,17 @@ Os mockups usam meios-pontos em alguns lugares (11,5 / 12,5 / 13,5); na implemen
 - Card expandido: ocupa a área do canvas (1404×835), com lista de 380–540px à esquerda e detalhe no restante, separados por 1px.
 - Painel lateral de extensão: 244px, mesmo fundo do app, borda direita de 1px; cabeçalho de 40px, linhas de 28px, recuo de 16px por nível, contagem à direita e ponto de 6px para status.
 
+### Modo "Organizar canvas" (`14`, `14b`)
+
+- Guias: uma faixa por coluna (106px) e uma por linha (65px), cada uma em branco 2,5%; onde se cruzam (a célula) somam ~5%. As calhas ficam em `bg.app`. Só aparecem com o modo ligado.
+- Card em repouso: contorno tracejado de 1px em `accent` (traço 4, vão 3, raio 12) no lugar da borda; conteúdo a 50% de opacidade e sem interação; as ações do cabeçalho somem e dão lugar a um ícone de arrasto (16px, `text.2`) a 13px da borda direita. O cabeçalho inteiro (40px) é a área de arrastar.
+- Alça de redimensionar: quadrado de 12×12 (10 de `accent` + 2px de borda em `bg.app`), raio 3, encostado a 1px do canto inferior direito, por dentro do card.
+- Arrastando: o card segue o cursor com opacidade total, contorno sólido de 1px em `accent` e cabeçalho com `accent` a 10%; a origem volta a ser grade vazia. As células de destino ganham `accent` a 12% (raio 6) e um contorno sólido de 1px em `accent` com o tamanho do card (raio 12).
+- Redimensionando: o card já assume o tamanho encaixado, com contorno sólido em `accent`; o tamanho anterior fica como contorno tracejado em `border.strong`. A dica de tamanho (`4 × 6`, colunas × linhas, mono 12/500) é um rótulo de 54×24, raio 7, em `bg.popover`, 10px abaixo da alça.
+- Pílula: 344×40, raio total, `bg.popover` com borda `border.strong`, centralizada a 24px da base da janela. Conteúdo: ícone 14 em `accent`, "Organizar canvas" 12,5/500, divisória, tecla `Esc` + "para sair" em `text.3`, botão "Concluir" de 76×28 em `accent` com raio total, a 6px da borda.
+- Espaço liberado: nenhum placeholder, contorno ou "+". É grade igual ao resto do canvas vazio; a célula sob o cursor ganha branco 5% e borda `border.strong` (raio 6).
+- Linha de topo sem mudança (pesquisar, configurações, sino, janela); nenhum ícone ativo.
+
 ### Diálogo de Configurações
 
 - Modal de 1000×720 centralizado, raio 14, borda `border.strong`, sobre o `backdrop`.
@@ -149,7 +162,7 @@ A página de uma extensão (`12`) é desenhada pelo Core a partir de um schema d
 ## Decisões para confirmar
 
 1. **Página por extensão na navegação.** Cada extensão instalada ganha um item no grupo "Extensões" do diálogo. *Recomendo assim*; a alternativa é abrir a configuração dentro da linha em `10`.
-2. **Organizar canvas.** Agora é um interruptor em Geral › Canvas (`13`). Falta desenhar o canvas com o modo ligado. *Recomendo também um comando na paleta.*
+2. **Organizar canvas.** Interruptor em Geral › Canvas (`13`); o modo ligado está em `14` e `14b`. *Recomendo também um comando na paleta.* A confirmar no modo: conteúdo dos cards a 50% e inerte; o card redimensiona ao vivo para o tamanho encaixado; o sino continua no topo.
 3. **Primeira abertura.** `09` (hub vazio com guia) e `08` (presets) respondem ao mesmo momento. *Recomendo `09` como padrão.*
 4. **Card expandido.** Dois painéis (lista + detalhe) ocupando o canvas, Esc para voltar e o caminho no topo. *Recomendo.*
 5. **Densidade.** 36/44px e corpo de 13px como "Confortável"; "Compacta" seria 32/40px e 12px. *Recomendo Confortável como padrão.*

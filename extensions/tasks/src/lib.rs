@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use postil_sdk::{Card, Event, Guest, export};
+use postil_sdk::{Card, Event, Guest, SettingsSpec, export};
 
 mod app;
 mod card;
@@ -19,7 +19,7 @@ mod ports;
 pub mod quickadd;
 pub mod reminders;
 pub mod repeat;
-mod settings;
+pub mod settings;
 mod store;
 pub mod task;
 pub mod views;
@@ -48,6 +48,10 @@ fn host_ports() -> Ports {
 struct Tasks;
 
 impl Guest for Tasks {
+    fn settings() -> SettingsSpec {
+        settings::spec()
+    }
+
     fn update(event: Event) -> Result<Card, String> {
         APP.with(|slot| {
             let mut slot = slot.borrow_mut();

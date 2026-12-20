@@ -18,7 +18,7 @@ mod markdown_view {
     }
 
     fn press(cx: &mut gpui::VisualTestContext, clicks: usize) {
-        let position = point(px(60.0), px(70.0));
+        let position = point(px(60.0), px(120.0));
         cx.simulate_event(MouseDownEvent {
             position,
             button: MouseButton::Left,

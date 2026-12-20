@@ -116,7 +116,7 @@ impl HostState {
         }
         if let Some(name) = &rule.secret {
             let secret = self.ports.secrets.get(&self.extension, name)?;
-            out.extend(rule.auth_header(&secret));
+            out.extend(rule.auth_header(&secret)?);
         }
         let response = self
             .ports
@@ -149,7 +149,7 @@ impl HostState {
         }
         if let Some(name) = &rule.secret {
             let secret = self.ports.secrets.get(&self.extension, name)?;
-            out.extend(rule.auth_header(&secret));
+            out.extend(rule.auth_header(&secret)?);
         }
         let response = self
             .ports

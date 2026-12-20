@@ -7,14 +7,22 @@ use postil_app::app::{CardState, Hub};
 use postil_app::grid::{DEFAULT_H, DEFAULT_W, Layout, Rect, load_layout};
 use postil_app::paths::Paths;
 use postil_app::render::{CommandSink, DEBOUNCE};
-use postil_host::{Card, Command, Component, Event, MarkdownDoc, Update};
+use postil_app::theme;
+use postil_host::{Card, Command, Component, Event, MarkdownDoc, SizeClass, Update};
 
-/// Two extension folders without a manifest: each becomes an error card, no WASM needed.
+/// Two active extension folders without a manifest: each becomes an error card, no WASM needed.
 fn home_with_two_broken_extensions() -> tempfile::TempDir {
     let home = tempfile::tempdir().unwrap();
     for id in ["alpha", "beta"] {
         std::fs::create_dir_all(home.path().join("extensions").join(id)).unwrap();
     }
+    let config = home.path().join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(
+        config.join("extensions.toml"),
+        "active = [\"alpha\", \"beta\"]\n",
+    )
+    .unwrap();
     home
 }
 
@@ -24,13 +32,15 @@ fn dragging_a_title_bar_moves_the_card_snaps_rejects_collisions_and_saves(cx: &m
     let paths = Paths::under_home(home.path());
     let layout_file = paths.layout_file();
     let (hub, cx) = cx.add_window_view(|window, cx| Hub::open(paths, window, cx));
+    hub.update(cx, |hub, cx| hub.set_organize_mode(true, cx));
+    cx.run_until_parked();
     let metrics = hub.read_with(cx, |hub, _| hub.metrics);
     assert!(metrics.col_width > 1.0, "the hub must have been drawn once");
     let pitch_x = metrics.col_width + metrics.gap;
     let pitch_y = metrics.row_height + metrics.gap;
 
     // Grab "alpha" (the first cell) by its title bar, inside the grid padding.
-    let grab = point(px(12.0 + 20.0), px(12.0 + 10.0));
+    let grab = point(px(theme::GRID_PADDING + 20.0), px(theme::CANVAS_TOP + 10.0));
     let drag = |cx: &mut gpui::VisualTestContext, dx: f32, dy: f32| {
         cx.simulate_mouse_down(grab, MouseButton::Left, Modifiers::none());
         let target = point(grab.x + px(dx), grab.y + px(dy));
@@ -66,11 +76,13 @@ fn dragging_a_title_bar_moves_the_card_snaps_rejects_collisions_and_saves(cx: &m
 }
 
 #[gpui::test]
-fn resizing_shows_a_ghost_and_resizes_the_card_only_on_release(cx: &mut TestAppContext) {
+fn resizing_snaps_live_shows_the_hint_and_saves_on_release(cx: &mut TestAppContext) {
     let home = home_with_two_broken_extensions();
     let paths = Paths::under_home(home.path());
     let layout_file = paths.layout_file();
     let (hub, cx) = cx.add_window_view(|window, cx| Hub::open(paths, window, cx));
+    hub.update(cx, |hub, cx| hub.set_organize_mode(true, cx));
+    cx.run_until_parked();
     let metrics = hub.read_with(cx, |hub, _| hub.metrics);
     let pitch_x = metrics.col_width + metrics.gap;
     let pitch_y = metrics.row_height + metrics.gap;
@@ -87,43 +99,38 @@ fn resizing_shows_a_ghost_and_resizes_the_card_only_on_release(cx: &mut TestAppC
     // The handle sits in the bottom-right corner of "alpha", inside the grid padding.
     let bounds = metrics.bounds(&start);
     let handle = point(
-        px(12.0 + bounds.left + bounds.width - 5.0),
-        px(12.0 + bounds.top + bounds.height - 5.0),
+        px(theme::GRID_PADDING + bounds.left + bounds.width - 5.0),
+        px(theme::CANVAS_TOP + bounds.top + bounds.height - 5.0),
     );
     let at = |dx: f32, dy: f32| point(handle.x + px(dx), handle.y + px(dy));
 
-    // Two rows taller is free: while dragging, the content keeps its size and a ghost shows the new one.
+    // Two rows taller is free: while dragging the card already takes the snapped size and a
+    // hint names it; nothing is saved before release.
     let taller = Rect {
         h: DEFAULT_H + 2,
         ..start
     };
     cx.simulate_mouse_down(handle, MouseButton::Left, Modifiers::none());
     cx.simulate_mouse_move(at(0.0, pitch_y * 2.0), MouseButton::Left, Modifiers::none());
-    assert_eq!(
-        rect(&hub, cx),
-        Some(start),
-        "content is laid out at the committed size"
-    );
-    assert_eq!(hub.read_with(cx, |h, _| h.resize_ghost()), Some(taller));
+    assert_eq!(rect(&hub, cx), Some(taller), "the card snaps live");
+    let hint = hub.read_with(cx, |h, _| h.resize_hint());
+    assert_eq!(hint.as_deref(), Some("4 × 9"));
     assert!(!layout_file.exists(), "nothing is saved before release");
     cx.simulate_mouse_up(at(0.0, pitch_y * 2.0), MouseButton::Left, Modifiers::none());
     assert_eq!(rect(&hub, cx), Some(taller), "release applies the size");
-    assert_eq!(hub.read_with(cx, |h, _| h.resize_ghost()), None);
+    assert_eq!(hub.read_with(cx, |h, _| h.resize_hint()), None);
     let saved = load_layout(&layout_file).unwrap().layout;
     assert_eq!(
         saved.card.iter().find(|p| p.id == "alpha").unwrap().rect(),
         taller
     );
 
-    // One column wider reaches "beta": the ghost shows it and release rejects it.
+    // One column wider reaches "beta": the card shows it and release rejects it.
     let handle = point(handle.x, handle.y + px(pitch_y * 2.0));
     cx.simulate_mouse_down(handle, MouseButton::Left, Modifiers::none());
     let wider = point(handle.x + px(pitch_x), handle.y);
     cx.simulate_mouse_move(wider, MouseButton::Left, Modifiers::none());
-    let ghost = hub
-        .read_with(cx, |h, _| h.resize_ghost())
-        .expect("ghost while dragging");
-    assert_eq!(ghost.w, DEFAULT_W + 1);
+    assert_eq!(rect(&hub, cx).map(|r| r.w), Some(DEFAULT_W + 1));
     cx.simulate_mouse_up(wider, MouseButton::Left, Modifiers::none());
     assert_eq!(
         rect(&hub, cx),
@@ -158,6 +165,8 @@ fn document_card(editable: bool) -> Update {
             shortcuts: Vec::new(),
             refresh_secs: None,
             notice: None,
+            side_panel: None,
+            detail: Vec::new(),
         }),
     }
 }
@@ -173,6 +182,10 @@ fn switching_the_editor_off_sends_the_edit_that_was_still_pending(cx: &mut TestA
         hub.apply(document_card(true), window, cx);
     });
     cx.run_until_parked();
+    assert_eq!(
+        std::mem::take(&mut *recorder.0.borrow_mut()),
+        [Event::Resized(SizeClass::Compact)]
+    );
     let editor = hub.read_with(cx, |hub, _| hub.cards[0].widgets.documents[&0].clone());
     cx.focus(&editor);
     cx.simulate_keystrokes("h i");

@@ -23,7 +23,9 @@ serde.workspace = true
 pulldown-cmark.workspace = true
 url.workspace = true
 unicode-width = "=0.2.3"
+unicode-segmentation = "=1.13.3"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+postil-host = { workspace = true, features = ["testing"] }

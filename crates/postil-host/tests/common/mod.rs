@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -61,20 +62,66 @@ impl Notifier for FakeNotifier {
     }
 }
 
+/// In-memory keyring. Unless it starts with `failure`, `get` answers `s3cr3t` for secrets that
+/// were never stored, so tests that do not care keep working.
 #[derive(Default)]
 pub struct FakeSecrets {
     pub failure: Option<String>,
+    pub stored: Mutex<HashMap<String, String>>,
+}
+
+impl FakeSecrets {
+    pub fn unavailable() -> Self {
+        Self {
+            failure: Some("keyring unavailable: locked".to_owned()),
+            ..Self::default()
+        }
+    }
 }
 
 impl SecretStore for FakeSecrets {
-    fn get(&self, _extension: &str, _name: &str) -> Result<String, String> {
-        self.failure
-            .clone()
-            .map_or_else(|| Ok("s3cr3t".to_owned()), Err)
+    fn get(&self, extension: &str, name: &str) -> Result<String, String> {
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        let stored = self.stored.lock().unwrap();
+        Ok(stored
+            .get(&format!("{extension}/{name}"))
+            .cloned()
+            .unwrap_or_else(|| "s3cr3t".to_owned()))
     }
 
-    fn set(&self, _extension: &str, _name: &str, _value: &str) -> Result<(), String> {
+    fn set(&self, extension: &str, name: &str, value: &str) -> Result<(), String> {
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        self.stored
+            .lock()
+            .unwrap()
+            .insert(format!("{extension}/{name}"), value.to_owned());
         Ok(())
+    }
+
+    fn delete(&self, extension: &str, name: &str) -> Result<(), String> {
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        self.stored
+            .lock()
+            .unwrap()
+            .remove(&format!("{extension}/{name}"));
+        Ok(())
+    }
+
+    fn exists(&self, extension: &str, name: &str) -> Result<bool, String> {
+        if let Some(failure) = &self.failure {
+            return Err(failure.clone());
+        }
+        Ok(self
+            .stored
+            .lock()
+            .unwrap()
+            .contains_key(&format!("{extension}/{name}")))
     }
 }
 
@@ -91,6 +138,7 @@ impl UrlOpener for FakeOpener {
 }
 
 pub struct Fakes {
+    pub secrets: Arc<FakeSecrets>,
     pub transport: Arc<FakeTransport>,
     pub opener: Arc<FakeOpener>,
     pub notifier: Arc<FakeNotifier>,
@@ -101,13 +149,15 @@ pub fn fakes(secrets: FakeSecrets) -> Fakes {
     let transport = Arc::new(FakeTransport::default());
     let opener = Arc::new(FakeOpener::default());
     let notifier = Arc::new(FakeNotifier::default());
+    let secrets = Arc::new(secrets);
     let ports = Ports {
         transport: transport.clone(),
-        secrets: Arc::new(secrets),
+        secrets: secrets.clone(),
         opener: opener.clone(),
         notifier: notifier.clone(),
     };
     Fakes {
+        secrets,
         transport,
         opener,
         notifier,

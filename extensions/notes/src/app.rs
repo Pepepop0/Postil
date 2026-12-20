@@ -1,6 +1,6 @@
 //! The extension state machine: events in, one card out.
 
-use postil_sdk::{Card, Event, Field, Notice};
+use postil_sdk::{Card, Event, Field, Notice, SizeClass};
 
 use crate::clock::Local;
 use crate::files::Files;
@@ -8,8 +8,9 @@ use crate::ids;
 use crate::listing::Filter;
 use crate::organize::Undo;
 use crate::settings::Settings;
+use crate::split::is_detail_action;
 use crate::store::Store;
-use crate::{view_archive, view_detail, view_list};
+use crate::{view_archive, view_detail, view_list, view_panel, view_split};
 
 /// The inline form shown under the folder chips.
 #[derive(Debug, Default)]
@@ -70,6 +71,8 @@ pub struct App {
     /// What the toast's undo button reverts. Memory only.
     pub(crate) undo: Option<Undo>,
     pub(crate) error: Option<String>,
+    /// The card fills the canvas: the list and the open note show side by side.
+    pub(crate) expanded: bool,
     loaded: bool,
 }
 
@@ -84,6 +87,7 @@ impl App {
             notice: None,
             undo: None,
             error: None,
+            expanded: false,
             loaded: false,
         }
     }
@@ -108,8 +112,9 @@ impl App {
         self.drop_unused_color();
         let mut card = self.card();
         card.notice = self.notice.take();
+        card.side_panel = self.expanded.then(|| view_panel::panel(self));
         self.clear_fresh();
-        self.ui.focus_search = !matches!(self.view, View::List);
+        self.ui.focus_search = !matches!(self.view, View::List) && !self.is_split();
         Ok(card)
     }
 
@@ -130,6 +135,10 @@ impl App {
 
     fn configure(&mut self, fields: &[Field]) {
         self.settings = Settings::from_config(fields);
+        self.reset_session();
+    }
+
+    pub(crate) fn reset_session(&mut self) {
         self.view = View::List;
         self.ui = Ui {
             focus_search: true,
@@ -148,6 +157,7 @@ impl App {
     fn card(&self) -> Card {
         match &self.view {
             View::List => view_list::card(self),
+            View::Detail(open) if self.expanded => view_split::card(self, open),
             View::Detail(open) => view_detail::card(self, open),
             View::Archive(selected) => view_archive::card(self, selected.as_deref()),
         }
@@ -155,7 +165,17 @@ impl App {
 
     fn handle(&mut self, event: Event) -> Result<(), String> {
         match event {
-            Event::Init(_) | Event::Submitted(_) | Event::ItemToggled(_) => Ok(()),
+            Event::Init(_)
+            | Event::Submitted(_)
+            | Event::ItemToggled(_)
+            | Event::SettingsAction(_)
+            | Event::NodeToggled(_) => Ok(()),
+            Event::SettingsChanged(fields) => self.on_settings_changed(&fields),
+            Event::Resized(size) => {
+                self.expanded = matches!(size, SizeClass::Expanded);
+                Ok(())
+            }
+            Event::NodeClicked(id) => self.on_node_clicked(&id),
             Event::Refresh => self.refresh(),
             Event::Action(id) => self.on_action(&id),
             Event::TextChanged(text) => self.on_text(&text),
@@ -189,6 +209,7 @@ impl App {
         }
         match self.view {
             View::List => self.list_action(id),
+            View::Detail(_) if self.expanded && !is_detail_action(id) => self.list_action(id),
             View::Detail(_) => self.detail_action(id),
             View::Archive(_) => self.archive_action(id),
         }
@@ -197,6 +218,9 @@ impl App {
     fn on_input_changed(&mut self, name: &str, value: String) -> Result<(), String> {
         match self.view {
             View::List => self.list_input_changed(name, value),
+            View::Detail(_) if self.expanded && name != ids::INPUT_TITLE => {
+                self.list_input_changed(name, value)
+            }
             View::Detail(_) => self.detail_input_changed(name, &value),
             View::Archive(_) => Ok(()),
         }
@@ -205,6 +229,9 @@ impl App {
     fn on_input_submitted(&mut self, name: &str, value: String) -> Result<(), String> {
         match self.view {
             View::List => self.list_input_submitted(name, &value),
+            View::Detail(_) if self.expanded && name != ids::INPUT_TITLE => {
+                self.list_input_submitted(name, &value)
+            }
             View::Detail(_) => self.detail_input_submitted(name, &value),
             View::Archive(_) => Ok(()),
         }
@@ -213,6 +240,7 @@ impl App {
     fn on_item_clicked(&mut self, file: &str) -> Result<(), String> {
         match self.view {
             View::List => self.open(file),
+            View::Detail(_) if self.expanded => self.open(file),
             View::Archive(_) => {
                 self.view = View::Archive(Some(file.to_owned()));
                 Ok(())
@@ -224,6 +252,7 @@ impl App {
     fn on_item_menu(&mut self, file: &str, value: &str) -> Result<(), String> {
         match self.view {
             View::List => self.list_menu(file, value),
+            View::Detail(_) if self.expanded => self.list_menu(file, value),
             View::Archive(_) => self.archive_menu(file, value),
             View::Detail(_) => Ok(()),
         }

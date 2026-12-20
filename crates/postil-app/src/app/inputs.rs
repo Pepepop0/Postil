@@ -7,7 +7,7 @@ use std::rc::Rc;
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 use postil_host::{Command, Component, Event, Field, InputSpec};
 
-use super::card::CardState;
+use super::card::{CardState, all_components};
 use super::hub::Hub;
 use crate::render::{
     CommandSink, EditorEvent, EditorInit, EditorMode, InputHistory, InputState, TextEditor,
@@ -26,9 +26,7 @@ pub fn sync(card: &mut CardState, window: &mut Window, cx: &mut Context<Hub>) {
     let Some(last) = last_good else {
         return;
     };
-    let specs: HashMap<usize, &InputSpec> = last
-        .body
-        .iter()
+    let specs: HashMap<usize, &InputSpec> = all_components(last)
         .enumerate()
         .filter_map(|(ix, component)| match component {
             Component::Input(spec) => Some((ix, spec)),

@@ -38,6 +38,7 @@ impl Hub {
 
     /// Reloads the extension. A notice of the old run goes away: its action (an undo) is gone.
     pub(super) fn reload_card(&mut self, card: &str, cx: &mut Context<Self>) {
+        let class = self.size_class(card);
         let Some(state) = self.cards.iter_mut().find(|c| c.id == card) else {
             return;
         };
@@ -45,6 +46,8 @@ impl Hub {
         if let Some(sink) = &state.sink {
             sink.send(Command::Reload);
         }
+        // The reload runs `init` again; the extension must learn the size class after it.
+        state.send_size(class);
         cx.notify();
     }
 
@@ -82,7 +85,7 @@ impl Hub {
                 .items_center()
                 .gap_2()
                 .rounded(px(theme::RADIUS_CONTROL))
-                .bg(theme::menu_background())
+                .bg(theme::bg_popover())
                 .border_1()
                 .border_color(theme::border())
                 .text_size(px(theme::TEXT_SIZE))

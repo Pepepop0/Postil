@@ -117,8 +117,9 @@ impl Filter {
         Filter::Viewed,
     ];
 
-    pub fn id(self) -> String {
-        let name = match self {
+    /// The short name of a built-in filter, as written in the config; empty for a custom one.
+    pub fn slug(self) -> &'static str {
+        match self {
             Filter::Open => "open",
             Filter::Sprint => "sprint",
             Filter::Doing => "doing",
@@ -128,9 +129,19 @@ impl Filter {
             Filter::Done => "done",
             Filter::Logged => "logged",
             Filter::Viewed => "viewed",
-            Filter::Custom(index) => return format!("filter-custom-{index}"),
-        };
-        format!("filter-{name}")
+            Filter::Custom(_) => "",
+        }
+    }
+
+    pub fn from_slug(slug: &str) -> Option<Filter> {
+        Filter::BUILT_IN.into_iter().find(|f| f.slug() == slug)
+    }
+
+    pub fn id(self) -> String {
+        match self {
+            Filter::Custom(index) => format!("filter-custom-{index}"),
+            built_in => format!("filter-{}", built_in.slug()),
+        }
     }
 
     pub fn from_id(id: &str, custom: &[UserFilter]) -> Option<Filter> {

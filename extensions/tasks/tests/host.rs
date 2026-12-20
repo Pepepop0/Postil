@@ -33,6 +33,14 @@ impl SecretStore for NoSecrets {
     fn set(&self, _extension: &str, _name: &str, _value: &str) -> Result<(), String> {
         Err("no secrets".to_owned())
     }
+
+    fn delete(&self, _extension: &str, _name: &str) -> Result<(), String> {
+        Err("no secrets".to_owned())
+    }
+
+    fn exists(&self, _extension: &str, _name: &str) -> Result<bool, String> {
+        Err("no secrets".to_owned())
+    }
 }
 
 struct NoOpener;

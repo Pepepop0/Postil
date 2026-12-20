@@ -48,6 +48,8 @@ pub fn check_status(status: u16) -> Result<(), String> {
 #[derive(Deserialize)]
 struct User {
     username: String,
+    #[serde(default)]
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +73,14 @@ fn parse<T: for<'de> Deserialize<'de>>(body: &[u8]) -> Result<T, String> {
 
 pub fn parse_username(body: &[u8]) -> Result<String, String> {
     parse::<User>(body).map(|user| user.username)
+}
+
+/// The display name of the account, falling back to the username.
+pub fn parse_name(body: &[u8]) -> Result<String, String> {
+    parse::<User>(body).map(|user| match user.name.trim() {
+        "" => user.username,
+        name => name.to_owned(),
+    })
 }
 
 fn to_item(entry: Entry, marker: char, badge: Option<&str>) -> Item {
@@ -144,5 +154,7 @@ pub fn card(merge_requests: Vec<Item>, issues: Vec<Item>) -> Card {
         shortcuts: Vec::new(),
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }

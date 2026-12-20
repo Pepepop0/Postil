@@ -1,6 +1,6 @@
 //! The extension state machine: events in, one card out.
 
-use postil_sdk::{Card, Event, Field, Notice};
+use postil_sdk::{Card, Event, Field, Notice, SettingsSpec, SizeClass, config_value};
 
 use crate::app_ids::{
     BACK, LOAD_MORE, SEARCH, TEST_CONNECTION, TIMER_START, TIMER_STOP, WEEK_NEXT, WEEK_PREVIOUS,
@@ -10,12 +10,13 @@ use crate::client::Client;
 use crate::http::Http;
 use crate::jql::Filter;
 use crate::settings::Settings;
-use crate::state::{Ctx, HoursState, ListState, TimerView, View};
+use crate::settings_spec;
+use crate::state::{Ctx, HoursState, ListState, Tab, TimerView, View};
 use crate::storage::Storage;
 use crate::time::Local;
 use crate::timer::{self, Timer};
 use crate::view_common::{HOURS, REFRESH};
-use crate::{detail_view, hours_view, list_view};
+use crate::{detail_view, expanded, hours_view, list_view};
 
 /// The manifest's `refresh_secs`: while the timer makes the host refresh every second, the
 /// issues are only reloaded this often.
@@ -33,6 +34,8 @@ pub struct App {
     pub(crate) timer: Option<Timer>,
     /// Shown by the next card only.
     pub(crate) notice: Option<String>,
+    /// The card fills the canvas: the list stays beside the open issue.
+    pub(crate) expanded: bool,
     reloaded_at: u64,
 }
 
@@ -53,18 +56,29 @@ impl App {
             storage,
             timer: None,
             notice: None,
+            expanded: false,
             reloaded_at: 0,
         }
     }
 
     pub fn update(&mut self, event: Event) -> Result<Card, String> {
-        if let Event::Init(fields) = &event {
-            self.configure(fields);
-        }
-        if let Err(error) = self.handle(event) {
+        let outcome = match event {
+            Event::SettingsChanged(fields) => self.change_settings(&fields),
+            event => {
+                if let Event::Init(fields) = &event {
+                    self.configure(fields);
+                }
+                self.handle(event)
+            }
+        };
+        if let Err(error) = outcome {
             self.fail(error);
         }
         self.render()
+    }
+
+    pub fn settings_spec(&self) -> SettingsSpec {
+        settings_spec::spec(&self.settings)
     }
 
     fn configure(&mut self, fields: &[Field]) {
@@ -74,11 +88,59 @@ impl App {
         self.hours = HoursState::default();
         self.me = None;
         self.notice = None;
-        self.timer = self
-            .settings
-            .timer
-            .then(|| timer::load(&*self.storage))
-            .flatten();
+        self.timer = None;
+        self.sync_timer();
+    }
+
+    /// Applies a new config in place: the open view and the shown data stay unless the new
+    /// values make them invalid.
+    fn change_settings(&mut self, fields: &[Field]) -> Result<(), String> {
+        let mut next = Settings::from_fields(fields);
+        if config_value(fields, "host.utc_offset_secs").is_none() {
+            next.offset = self.settings.offset;
+        }
+        let relist = !self.settings.same_list_source(&next);
+        let site_changed = self.settings.base_url != next.base_url;
+        self.settings = next;
+        self.sync_timer();
+        if let Some(problem) = &self.settings.problem {
+            return Err(problem.clone());
+        }
+        if site_changed {
+            self.me = None;
+            self.hours = HoursState::default();
+            self.view = View::List;
+        }
+        if !self.list.loaded {
+            return self.start();
+        }
+        if relist {
+            return self.relist_in_place();
+        }
+        Ok(())
+    }
+
+    /// Reloads the first page of the current filter and search, leaving the view as it is.
+    fn relist_in_place(&mut self) -> Result<(), String> {
+        let filter = match self.list.filter {
+            Filter::Custom(index) if index >= self.settings.filters.len() => {
+                self.settings.default_filter
+            }
+            filter => filter,
+        };
+        let view = std::mem::replace(&mut self.view, View::List);
+        let result = self.reload_list(filter, self.list.query.clone());
+        self.view = view;
+        result
+    }
+
+    /// The timer exists only while enabled; turning it off keeps the stored one for later.
+    fn sync_timer(&mut self) {
+        if !self.settings.timer {
+            self.timer = None;
+        } else if self.timer.is_none() {
+            self.timer = timer::load(&*self.storage);
+        }
     }
 
     pub(crate) fn local(&self) -> Local {
@@ -95,6 +157,14 @@ impl App {
         match event {
             Event::Init(_) => self.start(),
             Event::Refresh => self.auto_refresh(),
+            Event::Resized(size) => {
+                self.expanded = matches!(size, SizeClass::Expanded);
+                Ok(())
+            }
+            Event::SettingsAction(id) if id == TEST_CONNECTION => {
+                self.settings_test_connection();
+                Ok(())
+            }
             Event::Action(id) => self.on_action(&id),
             Event::InputChanged(field) if field.name == SEARCH => {
                 self.list.draft = field.value;
@@ -113,7 +183,7 @@ impl App {
 
     fn start(&mut self) -> Result<(), String> {
         self.reloaded_at = (self.clock)();
-        self.reload_list(Filter::default(), String::new())
+        self.reload_list(self.settings.default_filter, String::new())
     }
 
     fn search(&mut self, text: String) -> Result<(), String> {
@@ -182,7 +252,34 @@ impl App {
     }
 
     fn build_card(&self) -> Result<Card, String> {
-        let ctx = Ctx {
+        let ctx = self.ctx();
+        match &self.view {
+            View::Detail(detail) if self.expanded => {
+                let origin = match detail.origin {
+                    Tab::List => self.list_card(&ctx)?,
+                    Tab::Hours => hours_view::card(&self.hours, &ctx),
+                };
+                Ok(expanded::two_columns(
+                    origin,
+                    detail_view::card(detail, &ctx),
+                    &detail.key.to_string(),
+                ))
+            }
+            View::Detail(detail) => Ok(detail_view::card(detail, &ctx)),
+            View::List => self.list_card(&ctx),
+            View::Hours => Ok(hours_view::card(&self.hours, &ctx)),
+        }
+    }
+
+    fn list_card(&self, ctx: &Ctx) -> Result<Card, String> {
+        match (&self.list.error, self.list.loaded) {
+            (Some(error), false) => Err(error.clone()),
+            _ => Ok(list_view::card(&self.list, ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Ctx<'_> {
+        Ctx {
             timer: TimerView {
                 enabled: self.settings.timer,
                 running: self.timer.as_ref(),
@@ -191,14 +288,6 @@ impl App {
             base: self.settings.base_url.as_deref().unwrap_or(""),
             goal_secs: self.settings.daily_goal_secs,
             custom: &self.settings.filters,
-        };
-        match &self.view {
-            View::List => match (&self.list.error, self.list.loaded) {
-                (Some(error), false) => Err(error.clone()),
-                _ => Ok(list_view::card(&self.list, &ctx)),
-            },
-            View::Detail(detail) => Ok(detail_view::card(detail, &ctx)),
-            View::Hours => Ok(hours_view::card(&self.hours, &ctx)),
         }
     }
 }

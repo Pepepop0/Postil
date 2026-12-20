@@ -9,6 +9,7 @@ use gpui::{
 };
 use postil_host::{Button, Component, Event, Field, FormSpec, MarkdownDoc, Metric};
 
+use super::bars::bars_view;
 use super::button::button;
 use super::chips::chip_row;
 use super::editor::TextEditor;
@@ -46,6 +47,8 @@ pub struct BodyCtx<'a> {
     pub draggable: bool,
     /// The card's focus handle; presses that stop propagation focus the card themselves.
     pub focus: Option<gpui::FocusHandle>,
+    /// How tall list rows are.
+    pub density: theme::Density,
 }
 
 impl BodyCtx<'_> {
@@ -65,9 +68,19 @@ impl BodyCtx<'_> {
 }
 
 pub fn render_components(components: &[Component], ctx: &BodyCtx) -> Vec<AnyElement> {
+    render_components_from(components, 0, ctx)
+}
+
+/// Renders `components` whose first one sits at index `first` of the card's components.
+pub fn render_components_from(
+    components: &[Component],
+    first: usize,
+    ctx: &BodyCtx,
+) -> Vec<AnyElement> {
     components
         .iter()
         .enumerate()
+        .map(|(ix, component)| (first + ix, component))
         .map(|(ix, component)| match component {
             Component::Text(text) => text_view(text),
             Component::Heading(text) => heading_view(text),
@@ -77,6 +90,7 @@ pub fn render_components(components: &[Component], ctx: &BodyCtx) -> Vec<AnyElem
             Component::Metric(metric) => metric_view(metric),
             Component::Items(spec) => items_view(ix, spec, ctx),
             Component::Form(form) => form_view(ix, form, ctx),
+            Component::Bars(spec) => bars_view(spec),
         })
         .collect()
 }
@@ -165,7 +179,7 @@ fn form_view(ix: usize, form: &FormSpec, ctx: &BodyCtx) -> AnyElement {
                     div()
                         .h(px(theme::TEXT_SIZE * 2.4))
                         .rounded(px(theme::RADIUS_CONTROL))
-                        .bg(theme::input_background())
+                        .bg(theme::bg_field())
                         .child(editor.clone()),
                 )
         })

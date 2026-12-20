@@ -92,7 +92,7 @@ impl App {
     /// Rows are always draggable. The middle of a row makes a folder; the edges reorder, which
     /// switches the list to manual order starting from the order on screen (so day groups end).
     pub(crate) fn on_dropped(&mut self, drop: &DropEvent) -> Result<(), String> {
-        if !matches!(self.view, View::List) {
+        if !matches!(self.view, View::List) && !self.is_split() {
             return Ok(());
         }
         match drop.position {

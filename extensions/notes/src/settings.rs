@@ -7,11 +7,12 @@ use postil_sdk::{ColorStyle, Field, config_value};
 use crate::meta::PALETTE;
 
 const MAX_CLEANUP_DAYS: u32 = 365;
-const COLOR_NAME_PREFIX: &str = "color_name_";
+pub const COLOR_NAME_PREFIX: &str = "color_name_";
 
 #[derive(Debug)]
 pub struct Settings {
     pub offset: i32,
+    pub notes_dir: String,
     pub open_formatted: bool,
     /// Deleting a blank note removes it for good instead of archiving it.
     pub delete_empty: bool,
@@ -25,6 +26,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             offset: 0,
+            notes_dir: String::new(),
             open_formatted: false,
             delete_empty: true,
             archive_cleanup_days: 0,
@@ -40,6 +42,9 @@ impl Settings {
             offset: config_value(fields, "host.utc_offset_secs")
                 .and_then(|value| value.parse().ok())
                 .unwrap_or(0),
+            notes_dir: config_value(fields, "notes_dir")
+                .unwrap_or_default()
+                .to_owned(),
             open_formatted: config_value(fields, "open_formatted") == Some("true"),
             delete_empty: config_value(fields, "delete_empty") != Some("false"),
             archive_cleanup_days: config_value(fields, "archive_cleanup_days")
@@ -48,6 +53,15 @@ impl Settings {
             color_style: color_style(config_value(fields, "color_style")),
             color_names: color_names(fields),
         }
+    }
+
+    /// The settings after a `settings-changed`; the UTC offset is kept when the config omits it.
+    pub fn reconfigured(&self, fields: &[Field]) -> Self {
+        let mut next = Self::from_config(fields);
+        if config_value(fields, "host.utc_offset_secs").is_none() {
+            next.offset = self.offset;
+        }
+        next
     }
 
     /// The name the user gave the color, when there is one.

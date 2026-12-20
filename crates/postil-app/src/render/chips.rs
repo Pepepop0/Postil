@@ -49,7 +49,7 @@ fn chip(button: &Button, id: ElementId, ctx: &BodyCtx) -> AnyElement {
         .flex()
         .items_center()
         .gap_1()
-        .rounded(px(theme::RADIUS_CONTROL))
+        .rounded(px(theme::RADIUS_CHIP))
         .bg(fill)
         .text_size(px(theme::SUBTITLE_TEXT_SIZE))
         .font_weight(weight)

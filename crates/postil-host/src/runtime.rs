@@ -10,8 +10,10 @@ use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Config, Engine, Store, StoreLimitsBuilder, UpdateDeadline};
 use wasmtime_wasi::WasiCtx;
 
-use crate::bindings::{self, Card, Event, Field};
-use crate::files::{FileReader, FileRoot};
+use crate::bindings::{self, Event, Field};
+use crate::config::{self, FilesRoot, read_config};
+use crate::files::FileReader;
+use crate::instance::Instance;
 use crate::manifest::Manifest;
 use crate::policy::HttpPolicy;
 use crate::state::{CallClock, HostState, Ports};
@@ -137,48 +139,17 @@ impl Host {
         let component = Component::new(&self.shared.engine, wasm)
             .map_err(|e| format!("invalid wasm component: {e:#}"))?;
         let config = read_config(dir)?;
-        let pairs: Vec<(String, String)> = config
-            .iter()
-            .map(|f| (f.name.clone(), f.value.clone()))
-            .collect();
-        let policy = Arc::new(HttpPolicy::resolve(&manifest.http, &pairs));
-        let files = resolve_files_root(&manifest, &config).map(|root| root.map(Arc::new));
+        let resolved = config::resolve(&manifest, &config);
         Ok(Extension {
             manifest,
             config,
             component,
-            policy,
-            files,
+            policy: resolved.policy,
+            files: resolved.files,
+            dir: dir.to_owned(),
             host: self.clone(),
         })
     }
-}
-
-/// Resolves the `[files]` root: the config value, with a leading `~/` expanded.
-/// A missing or unusable root is kept as an error so each call can report it.
-fn resolve_files_root(manifest: &Manifest, config: &[Field]) -> Option<Result<FileRoot, String>> {
-    let rule = manifest.files.as_ref()?;
-    let value = config
-        .iter()
-        .find(|f| f.name == rule.root_config)
-        .map(|f| f.value.as_str());
-    let Some(value) = value else {
-        return Some(Err(format!("config key '{}' is missing", rule.root_config)));
-    };
-    let path = match value.strip_prefix("~/") {
-        Some(rest) => match dirs::home_dir() {
-            Some(home) => home.join(rest),
-            None => return Some(Err("cannot determine the home folder".to_owned())),
-        },
-        None => PathBuf::from(value),
-    };
-    if !path.is_absolute() {
-        return Some(Err(format!(
-            "'{}' must be an absolute path",
-            rule.root_config
-        )));
-    }
-    Some(FileRoot::new(&path))
 }
 
 fn spawn_epoch_ticker(shared: Weak<Shared>) {
@@ -194,26 +165,6 @@ fn spawn_epoch_ticker(shared: Weak<Shared>) {
         .expect("failed to spawn epoch thread");
 }
 
-fn read_config(dir: &Path) -> Result<Vec<Field>, String> {
-    let path = dir.join("config.toml");
-    let text = match fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(format!("cannot read config.toml: {e}")),
-    };
-    let table: toml::Table = text
-        .parse()
-        .map_err(|e| format!("invalid config.toml: {e}"))?;
-    let field = |(name, value): (String, toml::Value)| Field {
-        name,
-        value: match value {
-            toml::Value::String(text) => text,
-            other => other.to_string(),
-        },
-    };
-    Ok(table.into_iter().map(field).collect())
-}
-
 /// A validated extension: manifest, user config and compiled component.
 #[derive(Clone)]
 pub struct Extension {
@@ -221,7 +172,8 @@ pub struct Extension {
     pub config: Vec<Field>,
     component: Component,
     policy: Arc<HttpPolicy>,
-    files: Option<Result<Arc<FileRoot>, String>>,
+    files: FilesRoot,
+    dir: PathBuf,
     host: Host,
 }
 
@@ -258,7 +210,7 @@ impl Extension {
         let bindings =
             bindings::Extension::instantiate(&mut store, &self.component, &shared.linker)
                 .map_err(|e| format!("cannot instantiate extension: {e:#}"))?;
-        Ok(Instance { store, bindings })
+        Ok(Instance::new(store, bindings))
     }
 
     /// Read-only access to the extension's files root, for the UI (images).
@@ -269,30 +221,41 @@ impl Extension {
         }
     }
 
+    /// Re-reads `config.toml` and re-resolves everything derived from it. Running instances
+    /// keep their old policies until [`Instance::apply_config`](crate::Instance) is called.
+    pub(crate) fn reload_config(&mut self) -> Result<(), String> {
+        let config = read_config(&self.dir)?;
+        let resolved = config::resolve(&self.manifest, &config);
+        self.config = config;
+        self.policy = resolved.policy;
+        self.files = resolved.files;
+        Ok(())
+    }
+
+    pub(crate) fn resolved(&self) -> config::Resolved {
+        config::Resolved {
+            policy: self.policy.clone(),
+            files: self.files.clone(),
+        }
+    }
+
+    pub(crate) fn ports(&self) -> &Ports {
+        &self.host.shared.ports
+    }
+
+    pub(crate) fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// The `init` event with the config as it is on disk now; an unreadable file falls back
+    /// to the config loaded last, so the extension still starts.
     pub fn init_event(&self) -> Event {
         let offset = chrono::Local::now().offset().local_minus_utc();
-        let mut fields = self.config.clone();
+        let mut fields = read_config(&self.dir).unwrap_or_else(|_| self.config.clone());
         fields.push(Field {
             name: "host.utc_offset_secs".to_owned(),
             value: offset.to_string(),
         });
         Event::Init(fields)
-    }
-}
-
-pub struct Instance {
-    store: Store<HostState>,
-    bindings: bindings::Extension,
-}
-
-impl Instance {
-    pub fn update(&mut self, event: Event) -> Result<Card, CallError> {
-        self.store.data_mut().clock.restart();
-        self.store.set_epoch_deadline(1);
-        match self.bindings.call_update(&mut self.store, &event) {
-            Ok(Ok(card)) => Ok(card),
-            Ok(Err(message)) => Err(CallError::Failed(message)),
-            Err(trap) => Err(CallError::Trap(format!("extension trapped: {trap:#}"))),
-        }
     }
 }

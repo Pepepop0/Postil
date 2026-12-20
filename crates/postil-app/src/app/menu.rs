@@ -6,6 +6,7 @@ use gpui::{
 };
 use postil_host::{Button, Component, Event, Field};
 
+use super::card::all_components;
 use super::hub::Hub;
 use crate::render::{DropHint, MenuRequest};
 use crate::theme;
@@ -22,14 +23,12 @@ impl Hub {
         let Some(state) = self.cards.iter().find(|c| c.id == card) else {
             return;
         };
-        let item =
-            state
-                .last_good
-                .as_ref()
-                .and_then(|last| match last.body.get(request.component)? {
-                    Component::Items(spec) => spec.items.get(request.item),
-                    _ => None,
-                });
+        let item = state.last_good.as_ref().and_then(|last| {
+            match all_components(last).nth(request.component)? {
+                Component::Items(spec) => spec.items.get(request.item),
+                _ => None,
+            }
+        });
         let Some(item) = item.filter(|item| !item.menu.is_empty()) else {
             return;
         };
@@ -114,10 +113,10 @@ impl Hub {
                 .p(px(4.0))
                 .flex()
                 .flex_col()
-                .rounded(px(theme::RADIUS_CARD))
-                .bg(theme::menu_background())
+                .rounded(px(theme::RADIUS_MENU))
+                .bg(theme::bg_popover())
                 .border_1()
-                .border_color(theme::border())
+                .border_color(theme::border_strong())
                 .text_color(theme::text())
                 .on_mouse_down_out(cx.listener(|hub, _: &MouseDownEvent, _, cx| hub.close_menu(cx)))
                 .children(entries)

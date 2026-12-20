@@ -7,12 +7,15 @@ pub use drag::{Drag, DragKind, Metrics, PixelRect};
 pub use persist::{Layout, LoadedLayout, Placement, load_layout, save_layout};
 
 pub const COLUMNS: u32 = 12;
-pub const DEFAULT_W: u32 = 6;
+pub const DEFAULT_W: u32 = 4;
 pub const DEFAULT_H: u32 = 7;
 pub const MIN_W: u32 = 2;
 pub const MIN_H: u32 = 2;
 /// Bounds every row index so hand-edited layouts cannot overflow or stall the placement scan.
 pub const MAX_ROWS: u32 = 1000;
+/// Rows of the canvas that fit the window; a new card goes to a free spot within them, and
+/// below the last card when there is none.
+pub const VIEW_ROWS: u32 = 11;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -58,7 +61,7 @@ impl Grid {
         let mut grid = Grid::default();
         for placement in &layout.card {
             let known = ids.contains(&placement.id);
-            if !known || grid.rect(&placement.id).is_some() {
+            if placement.hidden || !known || grid.rect(&placement.id).is_some() {
                 continue;
             }
             let rect = placement.rect().clamped();
@@ -95,6 +98,44 @@ impl Grid {
         let rect = self.first_free(DEFAULT_W, DEFAULT_H)?;
         self.cards.push((id.to_string(), rect));
         Some(rect)
+    }
+
+    /// Puts a card of `w` by `h` cells (clamped to the grid) at the first free spot inside the
+    /// first `VIEW_ROWS` rows; with none, on the first row below the last card. A card that
+    /// already has a position keeps it.
+    pub fn place_in_view(&mut self, id: &str, (w, h): (u32, u32)) -> Option<Rect> {
+        if let Some(rect) = self.rect(id) {
+            return Some(rect);
+        }
+        let size = Rect { x: 0, y: 0, w, h }.clamped();
+        let in_view = self
+            .first_free(size.w, size.h)
+            .filter(|r| r.y + r.h <= VIEW_ROWS);
+        let rect = in_view.unwrap_or(Rect {
+            y: self.rows().min(MAX_ROWS - size.h),
+            ..size
+        });
+        if !self.is_free(id, &rect) {
+            return None;
+        }
+        self.cards.push((id.to_string(), rect));
+        Some(rect)
+    }
+
+    /// Puts the card at exactly `rect` when that area is free.
+    pub fn place_at(&mut self, id: &str, rect: Rect) -> Option<Rect> {
+        let rect = rect.clamped();
+        if self.rect(id).is_some() || !self.is_free(id, &rect) {
+            return None;
+        }
+        self.cards.push((id.to_string(), rect));
+        Some(rect)
+    }
+
+    /// Takes the card out and returns the area it had.
+    pub fn remove(&mut self, id: &str) -> Option<Rect> {
+        let ix = self.cards.iter().position(|(c, _)| c == id)?;
+        Some(self.cards.remove(ix).1)
     }
 
     fn first_free(&self, w: u32, h: u32) -> Option<Rect> {

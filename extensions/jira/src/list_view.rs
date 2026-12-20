@@ -69,5 +69,7 @@ pub fn card(list: &ListState, ctx: &Ctx) -> Card {
         shortcuts: Vec::new(),
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }

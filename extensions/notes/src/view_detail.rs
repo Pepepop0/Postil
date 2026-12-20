@@ -1,6 +1,6 @@
 //! The note card: title, toolbar and the markdown editor or reader.
 
-use postil_sdk::{Button, Card, Component, InputSpec, InputStyle, MarkdownDoc};
+use postil_sdk::{Button, Card, Component, InputSpec, InputStyle, MarkdownDoc, Shortcut};
 
 use crate::app::{App, Open};
 use crate::ids;
@@ -8,6 +8,31 @@ use crate::meta::PALETTE;
 use crate::view_common::{TITLE, button, messages, shortcut};
 
 pub fn card(app: &App, open: &Open) -> Card {
+    let mut body = editor(app, open);
+    body.extend(messages(app));
+    Card {
+        title: TITLE.to_owned(),
+        body,
+        buttons: toolbar(app, open),
+        shortcuts: shortcuts(),
+        refresh_secs: None,
+        notice: None,
+        side_panel: None,
+        detail: Vec::new(),
+    }
+}
+
+pub fn shortcuts() -> Vec<Shortcut> {
+    vec![
+        shortcut("escape", ids::BACK),
+        shortcut("alt+up", ids::PREVIOUS),
+        shortcut("alt+down", ids::NEXT),
+        shortcut("ctrl+r", ids::REFRESH),
+    ]
+}
+
+/// Title, markdown and stats of the open note.
+pub fn editor(app: &App, open: &Open) -> Vec<Component> {
     let mut body = vec![Component::Input(InputSpec {
         id: ids::INPUT_TITLE.to_owned(),
         value: open.title_draft.clone(),
@@ -22,20 +47,7 @@ pub fn card(app: &App, open: &Open) -> Card {
         images: true,
     }));
     body.push(stats(app, open));
-    body.extend(messages(app));
-    Card {
-        title: TITLE.to_owned(),
-        body,
-        buttons: toolbar(app, open),
-        shortcuts: vec![
-            shortcut("escape", ids::BACK),
-            shortcut("alt+up", ids::PREVIOUS),
-            shortcut("alt+down", ids::NEXT),
-            shortcut("ctrl+r", ids::REFRESH),
-        ],
-        refresh_secs: None,
-        notice: None,
-    }
+    body
 }
 
 /// `N palavras · editada <relative time>`.
@@ -55,12 +67,12 @@ fn stats(app: &App, open: &Open) -> Component {
     Component::Text(format!("{words} {noun}{edited}"))
 }
 
-fn toolbar(app: &App, open: &Open) -> Vec<Button> {
+pub fn toolbar(app: &App, open: &Open) -> Vec<Button> {
     let rec = app.store.notes.get(&open.file);
     let pinned = rec.is_some_and(|rec| rec.meta.pinned);
     let current = rec.and_then(|rec| rec.meta.color.as_deref());
     let mut buttons = vec![
-        button(ids::BACK, "Voltar"),
+        button(ids::BACK, if app.expanded { "Fechar" } else { "Voltar" }),
         Button {
             active: pinned,
             ..button(ids::PIN, if pinned { "Desafixar" } else { "Fixar" })

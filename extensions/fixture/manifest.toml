@@ -1,6 +1,8 @@
 id = "fixture"
 title = "Fixture"
-sdk = 3
+description = "Extensao de testes do host"
+version = "0.1.0"
+sdk = 4
 capabilities = ["http", "storage", "open_url", "files", "notify"]
 
 [files]

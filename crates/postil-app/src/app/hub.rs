@@ -1,18 +1,26 @@
 //! Root view state: cards, grid, pointer drags and worker updates.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 
-use gpui::{App, Context, MouseMoveEvent, Pixels, Point, SharedString, Window};
-use postil_host::Update;
+use gpui::{
+    App, AppContext, Context, Entity, FocusHandle, MouseMoveEvent, Pixels, Point, SharedString,
+    Window,
+};
+use postil_host::{Ports, SizeClass, Update};
 
 use super::card::CardState;
 use super::menu::OpenMenu;
+use super::palette::OpenPaletteDialog;
+use super::registry::Registry;
+use super::settings_dialog::OpenSettingsDialog;
 use super::startup::{self, Startup};
 use super::{focus, inputs, widgets};
+use crate::chrome::{SystemWindow, Topbar, WindowActions};
 use crate::grid::{Drag, DragKind, Grid, Metrics, Rect, save_layout};
 use crate::paths::Paths;
 use crate::render::DropHint;
-use crate::theme;
+use crate::theme::{self, Density};
 
 pub struct ActiveDrag {
     pub drag: Drag,
@@ -33,6 +41,23 @@ pub struct Hub {
     pub menu: Option<OpenMenu>,
     /// The card and drop position hinted by the row being dragged.
     pub drop_hint: Option<(String, DropHint)>,
+    /// How tall list rows are; the app preference once settings exist.
+    pub density: Density,
+    /// The extensions on disk, which are active, and the state files behind them.
+    pub registry: Registry,
+    /// The open settings dialog, if any.
+    pub(super) settings: Option<OpenSettingsDialog>,
+    /// The open command palette, if any.
+    pub(super) palette: Option<OpenPaletteDialog>,
+    /// Holds the focus while nothing else does, so app-wide actions and shortcuts reach the hub.
+    pub(super) root_focus: FocusHandle,
+    /// Whether the canvas is in organize mode (drag and resize cards); always off at startup.
+    pub(super) organize: bool,
+    /// The top row; its middle shows the path of the expanded card.
+    pub topbar: Entity<Topbar>,
+    /// The card filling the canvas, if any.
+    pub expanded: Option<String>,
+    window_actions: Rc<dyn WindowActions>,
     layout_file: Option<PathBuf>,
 }
 
@@ -45,20 +70,31 @@ pub struct DragStart<'a> {
 impl Hub {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let boot = match Paths::resolve() {
-            Ok(paths) => startup::start(paths),
+            Ok(paths) => startup::start(paths, Ports::production()),
             Err(message) => Startup::failed(message),
         };
         Self::with_startup(boot, window, cx)
     }
 
     pub fn open(paths: Paths, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_startup(startup::start(paths), window, cx)
+        Self::open_with(paths, Ports::production(), window, cx)
+    }
+
+    /// Like [`Hub::open`] with the adapters to the outside world given (fakes in tests).
+    pub fn open_with(
+        paths: Paths,
+        ports: Ports,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::with_startup(startup::start(paths, ports), window, cx)
     }
 
     fn with_startup(boot: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         for notice in &boot.notices {
             eprintln!("postil: {notice}");
         }
+        let window_actions: Rc<dyn WindowActions> = Rc::new(SystemWindow);
         let mut hub = Hub {
             cards: boot.cards,
             grid: boot.grid,
@@ -68,11 +104,23 @@ impl Hub {
             font: theme::font_family(cx),
             menu: None,
             drop_hint: None,
+            density: boot.registry.prefs.density,
+            registry: boot.registry,
+            settings: None,
+            palette: None,
+            root_focus: cx.focus_handle(),
+            organize: false,
+            topbar: cx.new(|_| Topbar::new(window_actions.clone())),
+            expanded: None,
+            window_actions,
             layout_file: boot.paths.map(|p| p.layout_file()),
         };
         for card in &mut hub.cards {
             card.focus = Some(cx.focus_handle());
+            card.send_size(SizeClass::Compact);
         }
+        hub.listen_to_topbar(cx);
+        window.focus(&hub.root_focus, cx);
         // The channel closes by itself when the last extension thread ends.
         let inbox = boot.updates;
         cx.spawn_in(window, async move |this, cx| {
@@ -94,13 +142,34 @@ impl Hub {
         hub
     }
 
+    /// Replaces what the topbar and the resize edges ask of the platform window.
+    pub fn set_window_actions(&mut self, actions: Rc<dyn WindowActions>, cx: &mut Context<Self>) {
+        self.window_actions = actions.clone();
+        self.topbar
+            .update(cx, |topbar, cx| topbar.set_actions(actions, cx));
+        cx.notify();
+    }
+
+    pub fn set_density(&mut self, density: Density, cx: &mut Context<Self>) {
+        self.density = density;
+        self.registry.prefs.density = density;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    pub fn window_actions(&self) -> &Rc<dyn WindowActions> {
+        &self.window_actions
+    }
+
     pub fn add_card(&mut self, mut card: CardState, cx: &mut Context<Self>) {
         card.focus = Some(cx.focus_handle());
+        card.send_size(SizeClass::Compact);
         self.grid.place(&card.id);
         self.cards.push(card);
     }
 
     pub fn apply(&mut self, update: Update, window: &mut Window, cx: &mut Context<Self>) {
+        self.registry.note_update(&update);
         let Some(card) = self.cards.iter_mut().find(|c| c.id == update.extension) else {
             return;
         };
@@ -113,6 +182,7 @@ impl Hub {
         if let Some(serial) = fresh_notice {
             self.expire_notice_later(id, serial, cx);
         }
+        self.refresh_chrome(cx);
         cx.notify();
     }
 
@@ -122,7 +192,11 @@ impl Hub {
         }
     }
 
+    /// Starts moving or resizing a card; only organize mode does that.
     pub fn begin_drag(&mut self, start: DragStart, cx: &mut Context<Self>) {
+        if !self.organize {
+            return;
+        }
         self.active_drag = Some(ActiveDrag {
             drag: Drag {
                 id: start.id.to_string(),
@@ -166,24 +240,15 @@ impl Hub {
         cx.notify();
     }
 
-    /// Where the card's content is laid out. A card being resized keeps its committed size
-    /// (re-wrapping its content on every pointer move is what makes resizing slow); a card
-    /// being moved follows its snapped proposal.
+    /// Where the card's content is laid out. A card being resized already takes the snapped
+    /// size; a card being moved keeps its slot (it is drawn following the pointer instead).
     pub fn display_rect(&self, id: &str) -> Option<Rect> {
         match &self.active_drag {
-            Some(active) if active.drag.id == id && active.drag.kind == DragKind::Move => {
+            Some(active) if active.drag.id == id && active.drag.kind == DragKind::Resize => {
                 active.proposal
             }
             _ => self.grid.rect(id),
         }
-    }
-
-    /// The outline of the size a resize would give, drawn instead of resizing the card live.
-    pub fn resize_ghost(&self) -> Option<Rect> {
-        let active = self.active_drag.as_ref()?;
-        (active.drag.kind == DragKind::Resize)
-            .then_some(active.proposal)
-            .flatten()
     }
 
     /// True while the card is being moved by its title bar.
@@ -193,13 +258,20 @@ impl Hub {
             .is_some_and(|a| a.drag.id == id && a.drag.kind == DragKind::Move)
     }
 
-    fn persist_layout(&mut self) {
+    pub(super) fn persist_layout(&mut self) {
         let Some(path) = &self.layout_file else {
             return;
         };
-        let Err(message) = save_layout(path, &self.grid.to_layout()) else {
+        let mut layout = self.grid.to_layout();
+        layout.card.extend(self.registry.hidden.iter().cloned());
+        let Err(message) = save_layout(path, &layout) else {
             return;
         };
+        self.report(message);
+    }
+
+    /// Shows a problem on the canvas (and on stderr) once.
+    pub(super) fn report(&mut self, message: String) {
         eprintln!("postil: {message}");
         if !self.notices.contains(&message) {
             self.notices.push(message);

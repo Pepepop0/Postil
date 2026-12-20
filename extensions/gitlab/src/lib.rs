@@ -2,21 +2,22 @@
 
 use std::cell::RefCell;
 
-use postil_sdk::{Card, Event, Field, Guest, config_value, export, host};
+use postil_sdk::{Card, Event, Guest, SettingsSpec, export, host};
 
 pub mod mapping;
+pub mod settings;
+
+use settings::Config;
 
 thread_local! {
-    static CONFIG: RefCell<Vec<Field>> = const { RefCell::new(Vec::new()) };
+    static CONFIG: RefCell<Config> = const { RefCell::new(Config { base_url: None }) };
 }
 
 struct GitLab;
 
 fn base_url() -> Result<String, String> {
     CONFIG.with(|config| {
-        config_value(&config.borrow(), "base_url")
-            .map(str::to_owned)
-            .ok_or_else(|| "missing config key base_url".to_owned())
+        (config.borrow().base_url.clone()).ok_or_else(|| "missing config key base_url".to_owned())
     })
 }
 
@@ -24,6 +25,11 @@ fn get(name: &str, url: &str) -> Result<Vec<u8>, String> {
     let response = host::http_get(url, &[]).map_err(|e| mapping::label_error(name, e))?;
     mapping::check_status(response.status).map_err(|e| mapping::label_error(name, e))?;
     Ok(response.body)
+}
+
+fn test_connection() -> String {
+    let user = base_url().and_then(|base| get("user", &mapping::user_url(&base)));
+    settings::connection_notice(user)
 }
 
 fn fetch() -> Result<Card, String> {
@@ -50,9 +56,19 @@ fn fetch() -> Result<Card, String> {
 }
 
 impl Guest for GitLab {
+    fn settings() -> SettingsSpec {
+        CONFIG.with(|config| settings::spec(&config.borrow()))
+    }
+
     fn update(event: Event) -> Result<Card, String> {
-        if let Event::Init(fields) = event {
-            CONFIG.with(|config| *config.borrow_mut() = fields);
+        match event {
+            Event::Init(fields) | Event::SettingsChanged(fields) => {
+                CONFIG.with(|config| *config.borrow_mut() = Config::from_fields(&fields));
+            }
+            Event::SettingsAction(id) if id == settings::TEST_CONNECTION => {
+                return Ok(settings::notice_card(test_connection()));
+            }
+            _ => {}
         }
         fetch()
     }

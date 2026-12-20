@@ -1,10 +1,12 @@
 base_url = "https://yourorg.atlassian.net"   # no path: logging hours needs just https://site.atlassian.net
+email = "you@yourorg.com"                    # the Atlassian account email; the API token goes in the keyring (Settings > Jira > Conta), never in this file
 # jql = "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
 # max_results = 30            # list page size, clamped to 5..100
 # board = 123                 # board id or a URL with boards/<id> or rapidView=<id>; "Minha sprint" then uses the board's active sprint
 # daily_hours = 8             # daily goal of the weekly timesheet (weekdays)
 # timer = "true"              # "false" hides the timer
 # round_minutes = "5"         # the timer rounds up to this step: 1, 5, 15 or 30 (else 5)
+# default_filter = "open"     # filter shown first: open, sprint, doing, recent, created, watching, done, logged, viewed
 
 # Extra filter chips, sorted by name: Name = "JQL"
 # [filters]

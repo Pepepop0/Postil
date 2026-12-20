@@ -22,6 +22,8 @@ pub struct ResolvedRule {
     write_paths: Vec<String>,
     pub auth: Option<AuthScheme>,
     pub secret: Option<String>,
+    user_config: Option<String>,
+    user: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -110,6 +112,13 @@ fn resolve_rule(rule: &HttpRule, config: &[(String, String)]) -> Option<Resolved
         write_paths: rule.write_paths.clone(),
         auth: rule.auth.clone(),
         secret: rule.secret.clone(),
+        user_config: rule.user_config.clone(),
+        user: rule.user_config.as_ref().and_then(|key| {
+            config
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.clone())
+        }),
     })
 }
 
@@ -126,16 +135,28 @@ impl ResolvedRule {
         Err(format!("header '{name}' is not allowed"))
     }
 
-    /// Builds the authentication header for a secret value.
-    pub fn auth_header(&self, secret_value: &str) -> Option<(String, String)> {
-        match self.auth.as_ref()? {
-            AuthScheme::Basic => Some((
-                "Authorization".into(),
-                format!("Basic {}", STANDARD.encode(secret_value)),
-            )),
-            AuthScheme::Bearer => Some(("Authorization".into(), format!("Bearer {secret_value}"))),
-            AuthScheme::Header(name) => Some((name.clone(), secret_value.to_owned())),
-        }
+    /// Builds the authentication header for a secret value. A basic rule with `user_config`
+    /// takes the user from the config and fails while that key is missing.
+    pub fn auth_header(&self, secret_value: &str) -> Result<Option<(String, String)>, String> {
+        let Some(auth) = self.auth.as_ref() else {
+            return Ok(None);
+        };
+        let header = match auth {
+            AuthScheme::Basic => {
+                let credentials = match (&self.user_config, &self.user) {
+                    (Some(_), Some(user)) => format!("{user}:{secret_value}"),
+                    (Some(key), None) => return Err(format!("config key '{key}' is missing")),
+                    (None, _) => secret_value.to_owned(),
+                };
+                (
+                    "Authorization".into(),
+                    format!("Basic {}", STANDARD.encode(credentials)),
+                )
+            }
+            AuthScheme::Bearer => ("Authorization".into(), format!("Bearer {secret_value}")),
+            AuthScheme::Header(name) => (name.clone(), secret_value.to_owned()),
+        };
+        Ok(Some(header))
     }
 }
 
@@ -149,6 +170,7 @@ mod tests {
             host_config: Some("base_url".into()),
             auth: Some(AuthScheme::Bearer),
             secret: Some("token".into()),
+            user_config: None,
             write_paths: vec!["/api/*/issue/*/worklog".into()],
         }];
         HttpPolicy::resolve(
@@ -212,20 +234,39 @@ mod tests {
         }
     }
 
-    #[test]
-    fn basic_auth_encodes_secret() {
-        let rule = HttpRule {
+    fn basic_rule(user_config: Option<&str>) -> HttpRule {
+        HttpRule {
             host: Some("a.com".into()),
             host_config: None,
             auth: Some(AuthScheme::Basic),
             secret: Some("t".into()),
+            user_config: user_config.map(str::to_owned),
             write_paths: Vec::new(),
-        };
-        let policy = HttpPolicy::resolve(&[rule], &[]);
+        }
+    }
+
+    #[test]
+    fn basic_auth_encodes_secret() {
+        let policy = HttpPolicy::resolve(&[basic_rule(None)], &[]);
         let (_, rule) = policy.authorize("https://a.com/").unwrap();
         assert_eq!(
-            rule.auth_header("me@x.com:tok").unwrap().1,
+            rule.auth_header("me@x.com:tok").unwrap().unwrap().1,
             "Basic bWVAeC5jb206dG9r"
         );
+    }
+
+    #[test]
+    fn basic_auth_joins_configured_user_and_secret() {
+        let config = [("email".to_owned(), "me@x.com".to_owned())];
+        let policy = HttpPolicy::resolve(&[basic_rule(Some("email"))], &config);
+        let (_, rule) = policy.authorize("https://a.com/").unwrap();
+        assert_eq!(
+            rule.auth_header("tok").unwrap().unwrap().1,
+            "Basic bWVAeC5jb206dG9r"
+        );
+
+        let policy = HttpPolicy::resolve(&[basic_rule(Some("email"))], &[]);
+        let (_, rule) = policy.authorize("https://a.com/").unwrap();
+        assert!(rule.auth_header("tok").unwrap_err().contains("email"));
     }
 }

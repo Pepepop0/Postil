@@ -2,8 +2,11 @@
 
 use std::rc::Rc;
 
-use gpui::FocusHandle;
-use postil_host::{Button, Card, FileReader, LoadError, Notice, Update, Worker};
+use gpui::{FocusHandle, ScrollHandle};
+use postil_host::{
+    Button, Card, Command, Component, Event, FileReader, LoadError, Notice, SidePanel, SizeClass,
+    Update, Worker,
+};
 
 use crate::render::{CommandSink, Outbox, Widgets};
 
@@ -13,6 +16,12 @@ pub struct ActiveNotice {
     pub text: String,
     pub action: Option<Button>,
     pub serial: u64,
+}
+
+/// Body then detail: a component's index in this sequence keys its editors and element ids, so
+/// the two columns of an expanded card never share one.
+pub fn all_components(card: &Card) -> impl Iterator<Item = &Component> {
+    card.body.iter().chain(&card.detail)
 }
 
 pub struct CardState {
@@ -29,6 +38,7 @@ pub struct CardState {
     pub focus: Option<FocusHandle>,
     pub notice: Option<ActiveNotice>,
     notice_serial: u64,
+    pub sidebar_scroll: ScrollHandle,
 }
 
 impl CardState {
@@ -52,6 +62,7 @@ impl CardState {
             focus: None,
             notice: None,
             notice_serial: 0,
+            sidebar_scroll: ScrollHandle::new(),
         }
     }
 
@@ -67,7 +78,20 @@ impl CardState {
             focus: None,
             notice: None,
             notice_serial: 0,
+            sidebar_scroll: ScrollHandle::new(),
         }
+    }
+
+    /// Tells the extension whether the card fills the canvas.
+    pub fn send_size(&self, class: SizeClass) {
+        if let Some(sink) = &self.sink {
+            sink.send(Command::Event(Event::Resized(class)));
+        }
+    }
+
+    /// The side panel the extension last sent.
+    pub fn side_panel(&self) -> Option<&SidePanel> {
+        self.last_good.as_ref()?.side_panel.as_ref()
     }
 
     /// A failed call keeps the last good card and records the error next to it. Returns the

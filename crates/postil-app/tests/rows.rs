@@ -104,9 +104,9 @@ mod render {
         let row_a = find_by_click(&h, cx, clicked("a"));
         let row_c = find_by_click(&h, cx, clicked("c"));
 
-        // Drop on the lower quarter of "c": after it.
-        let lower = point(row_c.x, row_c.y + px(12.0));
-        drag(cx, row_a, lower);
+        // Drop on the top quarter of "c": before it, not onto it.
+        let upper = point(row_c.x, row_c.y + px(6.0));
+        drag(cx, row_a, upper);
         let events = h.recorder.take();
         let dropped = events.iter().find_map(|e| match e {
             Event::Dropped(d) => Some(d.clone()),

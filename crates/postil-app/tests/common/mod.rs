@@ -42,6 +42,8 @@ impl Recorder {
 pub struct Harness {
     pub hub: Entity<Hub>,
     pub recorder: Rc<Recorder>,
+    /// What the card sent while it started (the size class), before the test began.
+    pub started: Vec<Event>,
     _home: tempfile::TempDir,
 }
 
@@ -79,6 +81,8 @@ pub fn card(body: Vec<Component>) -> Card {
         shortcuts: Vec::new(),
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }
 
@@ -101,10 +105,12 @@ pub fn open(cx: &mut TestAppContext, first: Card) -> (Harness, &mut VisualTestCo
     });
     cx.run_until_parked();
     activate(cx);
+    let started = recorder.take();
     (
         Harness {
             hub,
             recorder,
+            started,
             _home: home,
         },
         cx,

@@ -250,6 +250,14 @@ impl SecretStore for NoNetwork {
     fn set(&self, _extension: &str, _name: &str, _value: &str) -> Result<(), String> {
         Ok(())
     }
+
+    fn delete(&self, _extension: &str, _name: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn exists(&self, _extension: &str, _name: &str) -> Result<bool, String> {
+        Ok(false)
+    }
 }
 
 impl UrlOpener for NoNetwork {

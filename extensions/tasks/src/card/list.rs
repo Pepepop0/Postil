@@ -30,6 +30,8 @@ pub fn card(app: &App) -> Card {
         ],
         refresh_secs: Some(REFRESH_SECS),
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }
 

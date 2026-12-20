@@ -25,7 +25,7 @@ impl Render for TextEditor {
         div()
             .id(("text-editor", cx.entity_id()))
             .track_focus(&self.focus)
-            .key_context("TextEditor")
+            .key_context(super::EDITOR_CONTEXT)
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))

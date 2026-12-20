@@ -26,7 +26,7 @@ impl Render for DragGhost {
             .px(px(theme::ITEM_PAD_X))
             .py(px(6.0))
             .rounded(px(theme::RADIUS_CONTROL))
-            .bg(theme::menu_background())
+            .bg(theme::bg_popover())
             .border_1()
             .border_color(theme::accent_ring())
             .text_size(px(theme::TEXT_SIZE))

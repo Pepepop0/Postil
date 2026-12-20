@@ -1,6 +1,8 @@
 id = "gitlab"
 title = "GitLab"
-sdk = 3
+description = "Merge requests e issues do GitLab"
+version = "0.1.0"
+sdk = 4
 refresh_secs = 300
 capabilities = ["http"]
 

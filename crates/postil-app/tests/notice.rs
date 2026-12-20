@@ -41,7 +41,7 @@ mod render {
             hub.metrics.bounds(&rect)
         });
         let right = theme::GRID_PADDING + bounds.left + bounds.width - theme::CARD_PAD_X;
-        let bottom = theme::GRID_PADDING + bounds.top + bounds.height - theme::CARD_PAD_Y;
+        let bottom = theme::CANVAS_TOP + bounds.top + bounds.height - theme::CARD_PAD_Y;
         for dy in (4..40).step_by(3) {
             for dx in (8..80).step_by(6) {
                 let at = point(px(right - dx as f32), px(bottom - dy as f32));

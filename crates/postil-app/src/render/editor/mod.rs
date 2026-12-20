@@ -22,6 +22,9 @@ mod table_nav;
 mod toolbar;
 mod view;
 
+/// The key context of every editor, for bindings that must not fire while typing.
+pub const EDITOR_CONTEXT: &str = "TextEditor";
+
 pub use buffer::{Motion, TextBuffer};
 pub use commands::Format;
 pub use edit::Edit;

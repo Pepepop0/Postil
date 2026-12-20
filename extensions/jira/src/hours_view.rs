@@ -1,6 +1,6 @@
 //! The weekly timesheet card: informational only, no control creates or changes anything.
 
-use postil_sdk::{Card, ColorStyle, Component, Item, ItemsSpec, Metric};
+use postil_sdk::{Bar, BarsSpec, Card, ColorStyle, Component, Item, ItemsSpec, Metric};
 
 use crate::app_ids::{WEEK_NEXT, WEEK_PREVIOUS, WEEK_THIS};
 use crate::state::{Ctx, HourEntry, HoursState};
@@ -62,6 +62,36 @@ fn day_components(hours: &HoursState, ctx: &Ctx, offset: i64) -> Vec<Component> 
     out
 }
 
+fn hours_of(secs: u64) -> f32 {
+    secs as f32 / 3600.0
+}
+
+/// One bar per weekday: logged hours, green once the daily goal is met, today highlighted.
+fn week_bars(hours: &HoursState, ctx: &Ctx) -> Component {
+    let bars = (0..5)
+        .map(|offset| {
+            let day = hours.monday.saturating_add(offset);
+            let total = sum_seconds(
+                day_entries(hours, ctx, day)
+                    .into_iter()
+                    .map(|entry| entry.seconds),
+            );
+            let title = ctx.local.day_title(day);
+            Bar {
+                label: title.split(' ').next().unwrap_or_default().to_owned(),
+                value: hours_of(total),
+                caption: Some(format_duration(total)),
+                color: (total >= ctx.goal_secs).then(|| "verde".to_owned()),
+                highlight: day == ctx.local.today(),
+            }
+        })
+        .collect();
+    Component::Bars(BarsSpec {
+        bars,
+        goal: Some(hours_of(ctx.goal_secs)),
+    })
+}
+
 fn week_navigation(hours: &HoursState, ctx: &Ctx) -> Component {
     let current = hours.monday == monday_of(ctx.local.today());
     Component::Buttons(vec![
@@ -92,6 +122,7 @@ pub fn card(hours: &HoursState, ctx: &Ctx) -> Card {
             label: "Semana".to_owned(),
             value: format!("{} / {goal}{partial}", format_duration(total)),
         }),
+        week_bars(hours, ctx),
     ];
     for offset in 0..7 {
         body.extend(day_components(hours, ctx, offset));
@@ -105,5 +136,7 @@ pub fn card(hours: &HoursState, ctx: &Ctx) -> Card {
         shortcuts: Vec::new(),
         refresh_secs: None,
         notice: None,
+        side_panel: None,
+        detail: Vec::new(),
     }
 }

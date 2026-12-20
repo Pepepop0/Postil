@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui::{App, AppContext, Context, Entity, Window};
 use postil_host::{Command, Component, Event, MarkdownDoc};
 
-use super::card::CardState;
+use super::card::{CardState, all_components};
 use super::hub::Hub;
 use crate::render::{
     CommandSink, EditorEvent, EditorInit, EditorLook, EditorMode, ImageStore, TextEditor, Widgets,
@@ -35,8 +35,8 @@ pub fn sync(card: &mut CardState, window: &mut Window, cx: &mut Context<Hub>) {
         window,
         cx,
     };
-    editors.retire(&last.body);
-    for (ix, component) in last.body.iter().enumerate() {
+    editors.retire(all_components(last));
+    for (ix, component) in all_components(last).enumerate() {
         match component {
             Component::Markdown(doc) if doc.editable => editors.document(ix, doc),
             Component::Form(form) => editors.form(ix, form.fields.len()),
@@ -88,10 +88,10 @@ struct EditorSync<'a, 'cx> {
 impl EditorSync<'_, '_> {
     /// Drops editors no component uses anymore. A dropped editor never fires its debounce,
     /// so its unreported edits are sent first.
-    fn retire(&mut self, body: &[Component]) {
+    fn retire<'c>(&mut self, components: impl Iterator<Item = &'c Component>) {
         let mut documents = HashSet::new();
         let mut fields = HashSet::new();
-        for (ix, component) in body.iter().enumerate() {
+        for (ix, component) in components.enumerate() {
             match component {
                 Component::Markdown(doc) if doc.editable => {
                     documents.insert(ix);

@@ -43,4 +43,14 @@ impl Paths {
     pub fn layout_file(&self) -> PathBuf {
         self.config.join("layout.toml")
     }
+
+    /// The ids of the active extensions.
+    pub fn extensions_file(&self) -> PathBuf {
+        self.config.join("extensions.toml")
+    }
+
+    /// The app preferences.
+    pub fn app_file(&self) -> PathBuf {
+        self.config.join("app.toml")
+    }
 }

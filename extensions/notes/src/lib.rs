@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use postil_sdk::{Card, Event, Guest, export};
+use postil_sdk::{Card, Event, Guest, SettingsSpec, export};
 
 mod app;
 mod cleanup;
@@ -25,6 +25,8 @@ mod organize;
 mod record;
 mod scan;
 mod settings;
+mod settings_spec;
+mod split;
 mod store;
 mod text;
 mod view_archive;
@@ -32,6 +34,8 @@ mod view_common;
 mod view_detail;
 mod view_item;
 mod view_list;
+mod view_panel;
+mod view_split;
 
 pub use app::App;
 pub use files::{Entry, Files, HostFiles};
@@ -48,13 +52,21 @@ fn unix_now() -> u64 {
 
 struct Notes;
 
+fn with_app<T>(run: impl FnOnce(&mut App) -> T) -> T {
+    APP.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let app = slot.get_or_insert_with(|| App::new(Box::new(HostFiles), Box::new(unix_now)));
+        run(app)
+    })
+}
+
 impl Guest for Notes {
+    fn settings() -> SettingsSpec {
+        with_app(|app| app.settings_spec())
+    }
+
     fn update(event: Event) -> Result<Card, String> {
-        APP.with(|slot| {
-            let mut slot = slot.borrow_mut();
-            let app = slot.get_or_insert_with(|| App::new(Box::new(HostFiles), Box::new(unix_now)));
-            app.update(event)
-        })
+        with_app(|app| app.update(event))
     }
 }
 

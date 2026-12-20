@@ -89,7 +89,7 @@ fn field_box(content: impl IntoElement) -> AnyElement {
         .h(px(theme::TEXT_SIZE * 2.4))
         .px(px(6.0))
         .rounded(px(theme::RADIUS_CONTROL))
-        .bg(theme::input_background())
+        .bg(theme::bg_field())
         .child(content)
         .into_any_element()
 }

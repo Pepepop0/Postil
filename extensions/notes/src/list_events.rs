@@ -38,6 +38,7 @@ impl App {
             ids::FOLDER_RENAME => self.start_folder_rename(),
             ids::FOLDER_DELETE => self.delete_current_folder(),
             ids::CHIP_ARCHIVE => {
+                self.leave_open()?;
                 self.view = View::Archive(None);
                 Ok(())
             }
@@ -56,7 +57,7 @@ impl App {
         }
     }
 
-    fn select_chip(&mut self, chip: &str) {
+    pub(crate) fn select_chip(&mut self, chip: &str) {
         if let Some(color) = chip.strip_prefix(ids::CHIP_COLOR_PREFIX) {
             self.toggle_color_filter(color);
             return;

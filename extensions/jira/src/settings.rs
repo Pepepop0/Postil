@@ -2,7 +2,7 @@
 
 use postil_sdk::{Field, config_value};
 
-use crate::jql::Sources;
+use crate::jql::{Filter, Sources};
 
 const DEFAULT_MAX_RESULTS: u32 = 30;
 const DEFAULT_DAILY_HOURS: f64 = 8.0;
@@ -18,7 +18,11 @@ pub struct UserFilter {
 #[derive(Debug, Default)]
 pub struct Settings {
     pub base_url: Option<String>,
+    /// The account email; only the settings status reads it, the host builds the auth header.
+    pub email: Option<String>,
     pub open_jql: Option<String>,
+    /// The filter the list opens with.
+    pub default_filter: Filter,
     pub board: Option<u64>,
     pub daily_goal_secs: u64,
     pub max_results: u32,
@@ -45,13 +49,25 @@ impl Settings {
         }
     }
 
+    /// Whether both settings produce the same list requests, so the shown list stays valid.
+    pub fn same_list_source(&self, other: &Settings) -> bool {
+        self.base_url == other.base_url
+            && self.open_jql == other.open_jql
+            && self.board == other.board
+            && self.max_results == other.max_results
+            && self.filters == other.filters
+    }
+
     pub fn from_fields(fields: &[Field]) -> Self {
         let text = |key: &str| config_value(fields, key).map(str::trim);
+        let filled = |key: &str| text(key).filter(|v| !v.is_empty()).map(str::to_owned);
         let mut settings = Settings {
-            base_url: text("base_url")
-                .filter(|v| !v.is_empty())
-                .map(str::to_owned),
-            open_jql: text("jql").filter(|v| !v.is_empty()).map(str::to_owned),
+            base_url: filled("base_url"),
+            email: filled("email"),
+            open_jql: filled("jql"),
+            default_filter: text("default_filter")
+                .and_then(Filter::from_slug)
+                .unwrap_or_default(),
             max_results: max_results(text("max_results")),
             offset: text("host.utc_offset_secs")
                 .and_then(|v| v.parse().ok())
@@ -67,10 +83,11 @@ impl Settings {
 
     fn read_complex(&mut self, fields: &[Field]) -> Result<(), String> {
         let text = |key: &str| config_value(fields, key).map(str::trim);
-        if let Some(raw) = text("board") {
+        let filled = |key: &str| text(key).filter(|v| !v.is_empty());
+        if let Some(raw) = filled("board") {
             self.board = Some(parse_board(raw)?);
         }
-        if let Some(raw) = text("daily_hours") {
+        if let Some(raw) = filled("daily_hours") {
             self.daily_goal_secs = parse_daily_hours(raw)?;
         }
         if let Some(raw) = text("filters") {
